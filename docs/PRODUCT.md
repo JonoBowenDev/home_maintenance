@@ -15,7 +15,7 @@ The app is a dedicated place for home jobs that says when each one is due again 
 
 ## Who it is for
 
-Jonathan only, for now. Jonathan wants sign-in later. **(proposed)** Bring a simple single-user sign-in forward, because email reminders need the jobs saved online, and a sign-in keeps them private.
+Jonathan only, for now. A simple single-user sign-in (email and password) is in the first version, because email reminders need the jobs saved online, and a sign-in keeps them private. The one account is created in the Supabase dashboard; the app has no sign-up.
 
 The first version is a web app. It must work well at phone size, because Jonathan uses an iPhone, as well as on a computer. A native iPhone app may come later.
 
@@ -36,12 +36,12 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 - Every job belongs to one category. Categories are the main way jobs are organised.
 - New categories can be added at any time and named anything. There is no fixed list, in the code or the database.
 - Categories are usually rooms, such as Bathroom. Jobs that aren't in one room can go in one called "Outside".
-- **(proposed)** Categories can be renamed. One that still has jobs can't be removed until they are moved.
-- **(proposed)** A new category can be created while adding a job, without leaving the form.
+- Categories can be renamed. One that still has jobs (finished and archived ones included, since history is kept) can't be removed until they are moved.
+- A new category can be created while adding a job, without leaving the form.
 
 ### Finishing a job
 
-- Finishing a job records the date it was done. **(proposed)** The date defaults to today and can be changed, for jobs logged late.
+- Finishing a job records the date it was done. The date defaults to today and can be changed, for jobs logged late. It can't be in the future.
 - A repeating job is next due one interval after the day it was **done**, not the day it was scheduled. Gutters due 1 March but cleaned 1 May are next due 1 May the following year.
 - Any job can repeat, including chores such as vacuuming. The interval is set on each job.
 - A one-off job leaves the to-do lists and stays in the history.
@@ -50,9 +50,9 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 
 - Every completion is kept for good, with its date, notes and photos.
 - Each job has a timeline of what has been done, newest first.
-- **(proposed)** A History screen shows the same timeline across all jobs, and can be filtered by category.
-- **(proposed)** A completion can also hold a cost.
-- **(proposed)** Jobs are archived rather than deleted, so removing one from the lists never loses its history.
+- A History screen shows the same timeline across all jobs (archived ones included), and can be filtered by category.
+- **(proposed)** A completion can also hold a cost. Left out of the first version.
+- Jobs are archived rather than deleted, so removing one from the lists never loses its history. An archived job can be restored.
 
 ### Photos and files
 
@@ -62,12 +62,12 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 ### Reminders
 
 - Reminders are emails, sent on the day a job is due. No browser or phone notifications.
-- One email at 8:00 am Brisbane time, listing every job due that day. No email on days with nothing due. **(proposed)** Jobs are grouped by category, with a link to each.
+- One email at 8:00 am Brisbane time, listing every job due that day. No email on days with nothing due. Jobs are grouped by category, with a link to each.
 - An overdue job stays at the top of Upcoming, marked overdue, and isn't emailed again.
-- **(proposed)** If the service was down on the due date, the next email includes the jobs it missed.
+- If the service was down on the due date, the next email includes the jobs it missed, marked overdue.
 - Jobs with no date never send a reminder.
 
-## Screens (proposed)
+## Screens
 
 1. **Upcoming**, the first screen: dated jobs with the soonest first and overdue ones at the top.
 2. **Someday**: jobs with no date.

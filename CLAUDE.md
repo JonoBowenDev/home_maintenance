@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository. Keep it current: when 
 
 **Home Maintenance** is a Flutter web app for tracking the jobs a home needs, organised by category (usually a room), with reminders and a history of work done.
 
-Status: freshly scaffolded. `lib/main.dart` is still the default counter demo.
+Status: first iteration built (all six screens, sign-in, photos and files, reminder email function). Not yet hosted; Jonathan sets up Supabase and Resend by following `docs/SETUP.md`.
 
 Repository: https://github.com/JonoBowenDev/home_maintenance (private, default branch `main`).
 
@@ -14,29 +14,33 @@ Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other ta
 
 **Read `docs/PRODUCT.md` before building or changing a feature.** It has the full behaviour, screens and sample jobs. Items marked "(proposed)" there or here are not confirmed: check with Jonathan before building on one, then remove the mark.
 
+**Free plans only.** Jonathan has said not to sign him up for anything paid. Don't create accounts for him; write setup steps instead.
+
 ## Requirements & features
 
 - Three kinds of job: repeating, one-off with a due date, and one-off with no date.
 - Every job belongs to one category. Categories are created and named freely in the app, so never hard-code a list of them.
-- Every completion is kept for good, with its date, notes and photos, and shown as a timeline on the job. Never overwrite or delete history when a job repeats, is edited or is removed.
+- Every completion is kept for good, with its date, notes and photos, and shown as a timeline on the job. Never overwrite or delete history when a job repeats, is edited or is removed. Jobs are archived, never deleted.
 - A repeating job is next due one interval after the day it was **done**, never the day it was scheduled.
-- Reminders are one email at 8 am Brisbane time listing the jobs due that day. An overdue job stays at the top of the list and isn't emailed again. No push or browser notifications. Jobs with no date never send one.
+- Reminders are one email at 8 am Brisbane time listing the jobs due that day, grouped by category with a link to each. An overdue job stays at the top of the list and isn't emailed again. Missed days catch up. No push or browser notifications. Jobs with no date never send one.
 - Photos and files can be attached to jobs that are to do and jobs that are done.
 - Upcoming dates are shown as a list. Do not build a calendar view.
 - Web app first. Design for phone size (iPhone Safari) and make it work on a computer too.
-- Not in the first version: sharing, native apps.
+- Not in the first version: sharing, native apps, cost on completions.
 
 ## Architecture
 
-All proposed. None of these packages are installed yet.
-
-- **Backend:** Supabase through `supabase_flutter`, for the database, sign-in, and photo and file storage.
-- **Access rules:** turn on row level security for every table and keep the storage bucket private, so only the signed-in owner can read their data. Never put the Supabase secret key or the Resend key in the app or the repository; they belong in Supabase's own secret storage.
-- **Photos and files:** stored in the bucket. The database stores the file path, not the contents.
-- **State:** `flutter_riverpod`, with screens watching repositories.
-- **Reminder emails:** a daily Supabase Cron job calls an Edge Function that finds due jobs and sends one email through Resend.
-- **Reminder tracking:** record which due date each job was last emailed for. Each run sends jobs due today or earlier that haven't been emailed for that date, so a rerun never sends twice and a missed day catches up.
-- **Folders:** `lib/data/` (repositories), `lib/domain/` (models, due-date rules), `lib/features/<name>/` (screens), `lib/services/` (files).
+- **Backend:** Supabase through `supabase_flutter`, for the database, sign-in, and photo and file storage. The schema is in `supabase/migrations/`; there is no Supabase CLI on this machine, so SQL is pasted into the dashboard's SQL Editor. Add schema changes as new numbered migration files, never by editing an applied one.
+- **Sign-in:** email and password only. No sign-up screen: the one user is created in the Supabase dashboard and sign-ups are switched off. Don't use magic links: an iPhone Home Screen web app can't receive them.
+- **Access rules:** row level security on every table, and the `attachments` bucket is private, so only the signed-in owner can read their data. There are no delete policies or grants on jobs, completions or attachments (history is kept). Never put the Supabase secret key or the Resend key in the app or the repository; they belong in Supabase's own secret storage.
+- **Finishing a job:** the `complete_job` Postgres function inserts the completion and updates the job in one transaction. The app computes the next due date (`planCompletion` in `lib/domain/due_rules.dart`) and passes it in.
+- **Photos and files:** stored in the bucket under `<user id>/<job id>/<uuid>-<name>`. The database stores the path, not the contents. Shown through short-lived signed URLs. Photos are shrunk to 1600 px at 80% quality by `image_picker` before upload.
+- **State:** `flutter_riverpod`. `lib/data/providers.dart` loads each list whole (categories, jobs, completions, attachments) and screens filter it. After a change, invalidate the list that changed. Repository providers are overridden in `main.dart` (Supabase) and in tests (fakes).
+- **Routing:** `go_router` with path URLs (`/jobs/<id>`, not `/#/jobs/<id>`), so email links open a job. Signed-out visitors are sent to `/sign-in?from=...` and returned afterwards. The host must serve `index.html` for unknown paths.
+- **Reminder emails:** Supabase Cron (`supabase/cron.sql`, 22:00 UTC) calls the `send-reminders` Edge Function (`supabase/functions/send-reminders/index.ts`), which sends one email per owner through Resend. It is authorised by an `x-cron-secret` header, with the gateway's JWT check off. `?dry_run=1` returns the emails without sending.
+- **Reminder tracking:** `jobs.last_reminded_for` records which due date each job was last emailed for. Each run sends jobs due today or earlier that haven't been emailed for that date, so a rerun never sends twice and a missed day catches up. Changing a job's due date (editing, or finishing a repeating job) clears it.
+- **Configuration:** `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` come from `--dart-define-from-file=env.json` (gitignored; copy `env.example.json`). Without them the app shows a "setup needed" screen.
+- **Folders:** `lib/data/` (repositories, providers, row mapping), `lib/domain/` (models, `LocalDate`, due-date rules), `lib/features/<name>/` (screens; shared widgets in `features/common/`), `lib/services/` (file picking).
 
 Rules for data:
 
@@ -49,34 +53,43 @@ Rules for data:
 - Flutter 3.50 (stable), Dart SDK `^3.14.3`
 - Material widgets come from the `material_ui` package: import `package:material_ui/material_ui.dart`, not `package:flutter/material.dart`.
 - Dart dot-shorthand syntax is in use (e.g. `.fromSeed(...)`, `mainAxisAlignment: .center`).
+- Packages: `supabase_flutter`, `flutter_riverpod` 3, `go_router`, `image_picker` (photos), `file_picker` 13 (other files; `FilePicker.pickFile()` is static), `url_launcher` (open files), `uuid` (storage file names), `flutter_web_plugins` (path URLs).
 - Lints: `flutter_lints` (see `analysis_options.yaml`).
-- Platforms scaffolded: Android, iOS, web, Windows, macOS, Linux.
+- Platforms scaffolded: Android, iOS, web, Windows, macOS, Linux. Only web is targeted for now.
+- Planned hosting: Cloudflare Pages or Netlify (free), deployed by a GitHub Action. Not set up yet.
 
 ## Commands
 
 ```sh
-flutter pub get          # install dependencies
-flutter run -d chrome    # run the web app
-flutter build web        # production build
-flutter analyze          # static analysis / lints
-flutter test             # run tests
-dart format .            # format code
+flutter pub get                                              # install dependencies
+flutter run -d chrome --dart-define-from-file=env.json       # run the web app
+flutter build web --no-tree-shake-icons --dart-define-from-file=env.json   # production build
+flutter analyze                                              # static analysis / lints
+flutter test                                                 # run tests
+dart format .                                                # format code
 ```
 
 ## Conventions
 
 - Keep due-date rules in plain Dart in `lib/domain/`, with no Flutter imports, and unit test them. Cover jobs done late, jobs done early, and month ends (31 January plus one month).
-- Due dates are calendar dates with no time of day. Don't use UTC timestamps for them.
-- Pass "today" in as a parameter rather than calling `DateTime.now()` inside the rules.
+- Due dates are calendar dates with no time of day: use `LocalDate` (`lib/domain/local_date.dart`), stored as Postgres `date`. Don't use `DateTime` or UTC timestamps for them.
+- Pass "today" in as a parameter rather than calling `DateTime.now()` inside the rules. Screens read `todayProvider`, which tests override.
+- Widget tests use the in-memory fakes in `test/support/fakes.dart` (seeded with the sample jobs from `docs/PRODUCT.md`) at iPhone size. Keep the fakes following the same rules as the database.
 - Run `dart format .`, `flutter analyze` and `flutter test` before finishing a change.
 - This is Jonathan's first app with Claude Code: explain steps plainly, and say why when adding a package.
 
 ## Notes & gotchas
 
 - Avoid packages that don't support web, and don't use `dart:io` for files.
-- Supabase Cron runs in UTC. 8:00 am in Brisbane is 22:00 UTC the day before (no daylight saving), so work out "today" in Brisbane time.
-- Without a verified domain, Resend only sends to the email address on the Resend account. That is enough while Jonathan is the only user.
+- **Build web with `--no-tree-shake-icons`.** On this Flutter version the icon tree shaker gets an empty `recorded_uses_js.json` and keeps only 3 glyphs, so release builds show blank icons. Debug runs are unaffected.
+- `image_picker` also exports a `PickedFile` class; import it with `hide PickedFile` where our `PickedFile` is used.
+- In Riverpod 3, `Override` is imported from `package:flutter_riverpod/misc.dart`.
+- `flutter pub` warns that Windows Developer Mode is off (no symlinks). That only matters for desktop builds; web is fine.
+- In RLS policies, qualify columns inside `exists (...)` subqueries with the table name (`attachments.job_id`); an unqualified name can bind to the subquery's own table.
+- Supabase Cron runs in UTC. 8:00 am in Brisbane is 22:00 UTC the day before (no daylight saving), so the function works out "today" in Brisbane time.
+- Without a verified domain, Resend only sends to the email address on the Resend account. That is enough while Jonathan is the only user, as long as his app account uses the same email.
 - Safari can delete data a site keeps in the browser after 7 days of browser use without a visit, so never keep the only copy of anything there.
-- Supabase's free plan pauses a project after about a week without enough database use, which would stop reminders. Its docs don't say whether scheduled jobs count as use. It emails a warning about a week before; opening the project in the dashboard or using the app counts as activity, and the paid plan never pauses.
-- The free plan also holds 1 GB of files in total. Photos are kept for good, so shrink them before uploading.
-- `test/widget_test.dart` tests the counter demo. Replace it when the demo goes.
+- Supabase's free plan pauses a project after about a week without enough database use, which would stop reminders. Its docs don't say whether scheduled jobs count as use. It emails a warning about a week before; opening the project in the dashboard or using the app counts as activity. Jonathan has chosen to stay on the free plan.
+- The free plan also holds 1 GB of files in total. Photos are kept for good, so they're shrunk before uploading.
+- The Edge Function and SQL haven't been run against a live project from this machine (no Supabase CLI or Deno). Check them during setup.
+- The web icons in `web/icons/` are still Flutter's defaults.

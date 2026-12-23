@@ -1,0 +1,8 @@
+# Settings for the Supabase CLI, if it is used later. The dashboard setup in
+# docs/SETUP.md does not need this file.
+
+[functions.send-reminders]
+# Called by Supabase Cron with its own secret header (x-cron-secret), not a
+# signed-in user's token, so the gateway's token check is turned off. The
+# function rejects any call without the right secret.
+verify_jwt = false

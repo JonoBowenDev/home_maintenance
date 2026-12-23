@@ -1,11 +1,11 @@
 {
-    "name": "home_maintenance",
-    "short_name": "home_maintenance",
+    "name": "Home Maintenance",
+    "short_name": "Home Jobs",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFFFF",
+    "theme_color": "#2E7D5B",
+    "description": "Track home maintenance jobs, reminders and history.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

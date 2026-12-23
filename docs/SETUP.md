@@ -1,0 +1,88 @@
+# Setting up Home Maintenance
+
+Everything here uses free plans. Don't add a payment card to either service; nothing below needs one. Dashboard menus change from time to time, so a label may read slightly differently from what's written here.
+
+You'll need about 30 minutes. Steps 1 to 4 get the app running on your computer. Steps 5 to 8 turn on the daily reminder email.
+
+## 1. Create a Supabase project
+
+1. Sign up at [supabase.com](https://supabase.com) on the **Free** plan.
+2. Create a new project. Pick the **Sydney** region, because it's closest to Brisbane, and save the database password somewhere safe.
+3. Wait a minute or two for it to finish setting up.
+
+## 2. Create the database
+
+1. In the project, open **SQL Editor** and start a new query.
+2. Paste the whole of [`supabase/migrations/20261223000000_initial_schema.sql`](../supabase/migrations/20261223000000_initial_schema.sql) and click **Run**.
+3. It should say "Success. No rows returned". This creates the tables, the privacy rules and the private `attachments` storage bucket.
+
+## 3. Create your account, then switch off sign-ups
+
+The app has no sign-up screen. You create the one account here.
+
+1. Go to **Authentication → Users → Add user → Create new user**.
+2. Enter your email and a password, and tick **Auto Confirm User**. **Use the same email you will use for Resend in step 5.**
+3. Go to **Authentication → Sign In / Providers** and turn off **Allow new users to sign up**. Your data is private either way, but this stops strangers making accounts.
+
+## 4. Run the app on your computer
+
+1. In Supabase, open **Project Settings → API Keys** (or click **Connect**). Copy the **Project URL** and the **publishable** key, which starts `sb_publishable_`. Never use the secret or `service_role` key in the app.
+2. In the project folder, copy `env.example.json` to `env.json` and paste the two values in. `env.json` is ignored by git, so it never reaches GitHub.
+3. Run:
+
+   ```sh
+   flutter run -d chrome --dart-define-from-file=env.json
+   ```
+
+4. Sign in with the email and password from step 3.
+
+The app is now usable. The steps below add the 8 am reminder email.
+
+## 5. Create a Resend account
+
+1. Sign up at [resend.com](https://resend.com) on the free plan, **using the same email as your app account**. Until you verify a domain of your own, Resend only delivers to the account's own email address. That's fine while you're the only user.
+2. Go to **API Keys → Create API key** and give it **Sending access**. Copy the key, which starts `re_`. You'll only see it once.
+
+## 6. Deploy the reminder function
+
+1. In Supabase, open **Edge Functions → Deploy a new function → Via Editor**.
+2. Name it exactly `send-reminders`.
+3. Replace the sample code with the whole of [`supabase/functions/send-reminders/index.ts`](../supabase/functions/send-reminders/index.ts) and click **Deploy**.
+4. In the function's **Details** or settings, turn **off** **Verify JWT** (sometimes labelled "Enforce JWT verification"). The daily job calls it with its own secret instead, and the function turns away any call without that secret.
+5. Make a random secret for the daily job. In PowerShell:
+
+   ```powershell
+   [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+   ```
+
+6. Go to **Edge Functions → Secrets** and add:
+
+   | Name | Value |
+   | --- | --- |
+   | `RESEND_API_KEY` | the `re_` key from step 5 |
+   | `CRON_SECRET` | the random string from the last step |
+   | `APP_URL` | the app's web address once it's hosted (optional for now; it's used for the links in the email) |
+
+## 7. Test it without sending
+
+This shows what the email would say without sending it or marking anything as reminded. Add a job due today in the app first. In PowerShell, swap in your project URL and secret:
+
+```powershell
+Invoke-RestMethod -Method Post `
+  -Uri "https://YOUR-PROJECT.supabase.co/functions/v1/send-reminders?dry_run=1" `
+  -Headers @{ "x-cron-secret" = "YOUR_CRON_SECRET" }
+```
+
+If that works, run it again without `?dry_run=1` to send a real email. Running it a second time sends nothing, because each job is only emailed once for each due date.
+
+## 8. Schedule it for 8 am every day
+
+1. Open [`supabase/cron.sql`](../supabase/cron.sql). Copy it into a new SQL Editor query, replace `<PROJECT_URL>` and `<CRON_SECRET>` with your values, and click **Run**. Don't save your edited copy into the repository.
+2. That's it. Supabase now calls the function at 22:00 UTC, which is 8:00 am in Brisbane.
+3. To check later that it ran: `select * from cron.job_run_details order by start_time desc limit 5;`
+
+## Good to know
+
+- **Pausing.** Supabase's free plan pauses a project after about a week with little activity, and a paused project sends no reminders. Using the app most weeks should keep it awake. Supabase emails a warning first, and opening the project dashboard counts as activity.
+- **Storage.** The free plan holds 1 GB of files. The app shrinks photos to about 1600 pixels before uploading, which is usually a few hundred KB each.
+- **Hosting.** Publishing the app to the web, so it works on your iPhone, is the next step and isn't set up yet.

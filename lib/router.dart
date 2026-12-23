@@ -1,0 +1,128 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'data/repositories.dart';
+import 'features/auth/sign_in_screen.dart';
+import 'features/categories/categories_screen.dart';
+import 'features/categories/category_screen.dart';
+import 'features/history/history_screen.dart';
+import 'features/jobs/job_form_screen.dart';
+import 'features/jobs/job_screen.dart';
+import 'features/shell/home_shell.dart';
+import 'features/someday/someday_screen.dart';
+import 'features/upcoming/upcoming_screen.dart';
+
+final _rootNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Tells the router to re-check sign-in whenever it changes.
+class _AuthChanges extends ChangeNotifier {
+  _AuthChanges(Stream<bool> changes) {
+    _subscription = changes.listen((_) => notifyListeners());
+  }
+
+  late final StreamSubscription<bool> _subscription;
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
+  }
+}
+
+GoRouter createRouter(AuthRepository auth) {
+  final authChanges = _AuthChanges(auth.signedInChanges);
+
+  return GoRouter(
+    navigatorKey: _rootNavigatorKey,
+    refreshListenable: authChanges,
+    redirect: (context, state) {
+      final atSignIn = state.matchedLocation == '/sign-in';
+      if (!auth.isSignedIn) {
+        if (atSignIn) return null;
+        // Remember where they were going, such as a job linked from an email.
+        final from = state.uri.toString();
+        return from == '/'
+            ? '/sign-in'
+            : '/sign-in?from=${Uri.encodeComponent(from)}';
+      }
+      if (atSignIn) return state.uri.queryParameters['from'] ?? '/';
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: '/sign-in',
+        builder: (context, state) => const SignInScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => HomeShell(navigationShell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (context, state) => const UpcomingScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/someday',
+                builder: (context, state) => const SomedayScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/categories',
+                builder: (context, state) => const CategoriesScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':categoryId',
+                    builder: (context, state) => CategoryScreen(
+                      categoryId: state.pathParameters['categoryId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/history',
+                builder: (context, state) => const HistoryScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      // Job screens cover the whole window, above the navigation bar.
+      GoRoute(
+        path: '/jobs/new',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => JobFormScreen(
+          initialCategoryId: state.uri.queryParameters['categoryId'],
+          initialKind: state.uri.queryParameters['kind'],
+        ),
+      ),
+      GoRoute(
+        path: '/jobs/:jobId',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) =>
+            JobScreen(jobId: state.pathParameters['jobId']!),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            parentNavigatorKey: _rootNavigatorKey,
+            builder: (context, state) =>
+                JobFormScreen(jobId: state.pathParameters['jobId']),
+          ),
+        ],
+      ),
+    ],
+  );
+}
