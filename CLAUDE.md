@@ -8,6 +8,8 @@ Guidance for Claude Code when working in this repository. Keep it current: when 
 
 Status: freshly scaffolded. `lib/main.dart` is still the default counter demo.
 
+Repository: https://github.com/JonoBowenDev/home_maintenance (private, default branch `main`).
+
 <!-- Add: goals, target users, core features, MVP scope. Planning lives in the "home maintenance app" Claude Project; copy decisions that matter for code here. -->
 
 ## Requirements & features
