@@ -17,6 +17,8 @@ The app is a dedicated place for home jobs that says when each one is due again 
 
 Jonathan only, for now. Sign-in comes later, so the first version has no accounts, but nothing should make adding them hard.
 
+The phone they want it on is an iPhone, if testing there is practical. They haven't built for iPhone before and work on Windows. **(proposed)** Build and test day to day on an Android emulator, and put it on the iPhone later through a cloud Mac build and TestFlight.
+
 ## The three kinds of job
 
 | Kind | Example | Due date | Reminder |
@@ -90,5 +92,5 @@ Real jobs from Jonathan's Todoist. Use them as sample data and to check that a d
 
 ## Open questions
 
-- Which phone does it need to run on, iPhone or Android?
+- How will it be tested on an iPhone? It depends on whether Jonathan has access to a Mac.
 - Do regular chores (vacuum, mop) repeat on a schedule, or sit in the list without a date?

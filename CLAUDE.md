@@ -70,5 +70,5 @@ dart format .            # format code
 
 - iOS keeps at most 64 scheduled notifications per app, so schedule only the soonest ones and refresh the list when the app opens.
 - Reschedule or cancel a job's notification whenever it is finished, edited or deleted.
-- Development is on Windows. Building for iPhone needs a Mac or a cloud Mac build service.
+- The target phone is an iPhone, but development is on Windows, and building for iPhone needs a Mac or a cloud Mac build service. (proposed) Test day to day on an Android emulator, so keep every feature working on both.
 - `test/widget_test.dart` tests the counter demo. Replace it when the demo goes.
