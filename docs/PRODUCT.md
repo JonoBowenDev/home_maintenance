@@ -31,19 +31,28 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 
 ## How it behaves
 
-### Rooms
+### Categories
 
-- Every job belongs to one room. Rooms are the main way jobs are organised.
-- Rooms can be added, renamed and removed.
-- **(proposed)** Start with "Outside" and "Whole house" alongside the normal rooms, because many real jobs (gutters, vacuuming, solar panels) don't belong to one room.
-- **(proposed)** A room that still has jobs can't be removed until they are moved.
+- Every job belongs to one category. Categories are the main way jobs are organised.
+- New categories can be added at any time and named anything. There is no fixed list, in the code or the database.
+- Categories are usually rooms, such as Bathroom. Jobs that aren't in one room can go in one called "Outside".
+- **(proposed)** Categories can be renamed. One that still has jobs can't be removed until they are moved.
+- **(proposed)** A new category can be created while adding a job, without leaving the form.
 
 ### Finishing a job
 
 - Finishing a job records the date it was done. **(proposed)** The date defaults to today and can be changed, for jobs logged late.
 - A repeating job is next due one interval after the day it was **done**, not the day it was scheduled. Gutters due 1 March but cleaned 1 May are next due 1 May the following year.
+- Any job can repeat, including chores such as vacuuming. The interval is set on each job.
 - A one-off job leaves the to-do lists and stays in the history.
-- **(proposed)** Each completion can hold a note, a cost, photos and files.
+
+### History
+
+- Every completion is kept for good, with its date, notes and photos.
+- Each job has a timeline of what has been done, newest first.
+- **(proposed)** A History screen shows the same timeline across all jobs, and can be filtered by category.
+- **(proposed)** A completion can also hold a cost.
+- **(proposed)** Jobs are archived rather than deleted, so removing one from the lists never loses its history.
 
 ### Photos and files
 
@@ -53,8 +62,8 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 ### Reminders
 
 - Reminders are emails, sent on the day a job is due. No browser or phone notifications.
-- **(proposed)** One email a day at 8:00 am Brisbane time, listing every job due that day by room, with a link to each. No email on days with nothing due.
-- **(proposed)** An overdue job stays at the top of Upcoming, marked overdue, and isn't emailed again.
+- One email at 8:00 am Brisbane time, listing every job due that day. No email on days with nothing due. **(proposed)** Jobs are grouped by category, with a link to each.
+- An overdue job stays at the top of Upcoming, marked overdue, and isn't emailed again.
 - **(proposed)** If the service was down on the due date, the next email includes the jobs it missed.
 - Jobs with no date never send a reminder.
 
@@ -62,9 +71,10 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 
 1. **Upcoming**, the first screen: dated jobs with the soonest first and overdue ones at the top.
 2. **Someday**: jobs with no date.
-3. **Rooms**: pick a room to see all its jobs.
-4. **Job**: details, photos and files, history, and a "Done" button.
-5. **Add or edit job**: name, room, and kind of job. Name and room are enough to save.
+3. **Categories**: pick a category to see all its jobs, or add a new one.
+4. **History**: everything that has been done, newest first.
+5. **Job**: details, photos and files, its own timeline, and a "Done" button.
+6. **Add or edit job**: name, category, and kind of job. Name and category are enough to save.
 
 ## Not in the first version
 
@@ -75,23 +85,19 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 
 ## Test jobs
 
-Real jobs from Jonathan's Todoist. Use them as sample data and to check that a design works.
+Real jobs from Jonathan's Todoist. Use them as sample data and to check that a design works. The categories are only examples.
 
-| Job | Kind | Room **(proposed)** |
+| Job | Kind | Example category |
 | --- | --- | --- |
 | Mow lawn | Every 2 weeks | Outside |
 | Clean gutters | Every year | Outside |
-| Clean windows | Every year | Whole house |
+| Clean windows | Every year | Outside |
 | Fix water tank overflow leak | One-off with a date | Outside |
 | Rebuild stairs | One-off, no date | Outside |
-| Add shower door handle | One-off, no date | Bathroom |
-| Attach hang board | One-off, no date | To be decided |
-| Install new ceiling fans | One-off, no date | To be decided |
 | Sort solar panels | One-off, no date | Outside |
-| Vacuum | To be decided | Whole house |
-| Mop | To be decided | Whole house |
-| Clean ceiling fans | To be decided | Whole house |
-
-## Open questions
-
-- Do regular chores (vacuum, mop) repeat on a schedule, or sit in the list without a date?
+| Add shower door handle | One-off, no date | Bathroom |
+| Attach hang board | One-off, no date | Garage |
+| Install new ceiling fans | One-off, no date | Bedroom |
+| Vacuum | Repeating, interval set in the app | Inside |
+| Mop | Repeating, interval set in the app | Inside |
+| Clean ceiling fans | Repeating, interval set in the app | Inside |

@@ -4,7 +4,7 @@ Guidance for Claude Code when working in this repository. Keep it current: when 
 
 ## Project overview
 
-**Home Maintenance** is a Flutter web app for tracking the jobs a home needs, organised by room, with reminders and a history of work done.
+**Home Maintenance** is a Flutter web app for tracking the jobs a home needs, organised by category (usually a room), with reminders and a history of work done.
 
 Status: freshly scaffolded. `lib/main.dart` is still the default counter demo.
 
@@ -12,14 +12,15 @@ Repository: https://github.com/JonoBowenDev/home_maintenance (private, default b
 
 Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other tasks, say when each is due again, and keep photos and files with each job. Single user for now.
 
-**Read `docs/PRODUCT.md` before building or changing a feature.** It has the full behaviour, screens, sample jobs and open questions. Items marked "(proposed)" there or here are not confirmed: check with Jonathan before building on one, then remove the mark.
+**Read `docs/PRODUCT.md` before building or changing a feature.** It has the full behaviour, screens and sample jobs. Items marked "(proposed)" there or here are not confirmed: check with Jonathan before building on one, then remove the mark.
 
 ## Requirements & features
 
 - Three kinds of job: repeating, one-off with a due date, and one-off with no date.
-- Every job belongs to one room.
+- Every job belongs to one category. Categories are created and named freely in the app, so never hard-code a list of them.
+- Every completion is kept for good, with its date, notes and photos, and shown as a timeline on the job. Never overwrite or delete history when a job repeats, is edited or is removed.
 - A repeating job is next due one interval after the day it was **done**, never the day it was scheduled.
-- Reminders are emails sent on the due date. No push or browser notifications. Jobs with no date never send one.
+- Reminders are one email at 8 am Brisbane time listing the jobs due that day. An overdue job stays at the top of the list and isn't emailed again. No push or browser notifications. Jobs with no date never send one.
 - Photos and files can be attached to jobs that are to do and jobs that are done.
 - Upcoming dates are shown as a list. Do not build a calendar view.
 - Web app first. Design for phone size (iPhone Safari) and make it work on a computer too.
