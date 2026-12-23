@@ -78,4 +78,5 @@ dart format .            # format code
 - Without a verified domain, Resend only sends to the email address on the Resend account. That is enough while Jonathan is the only user.
 - Safari can delete data a site keeps in the browser after 7 days of browser use without a visit, so never keep the only copy of anything there.
 - Supabase's free plan pauses a project after about a week without enough database use, which would stop reminders. Its docs don't say whether scheduled jobs count as use. It emails a warning about a week before; opening the project in the dashboard or using the app counts as activity, and the paid plan never pauses.
+- The free plan also holds 1 GB of files in total. Photos are kept for good, so shrink them before uploading.
 - `test/widget_test.dart` tests the counter demo. Replace it when the demo goes.
