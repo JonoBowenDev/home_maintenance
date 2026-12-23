@@ -15,7 +15,7 @@ The app is a dedicated place for home jobs that says when each one is due again 
 
 ## Who it is for
 
-Jonathan only, for now. Jonathan wants sign-in later. **(proposed)** Bring a simple single-user sign-in forward, because saving online needs one to keep the data private.
+Jonathan only, for now. Jonathan wants sign-in later. **(proposed)** Bring a simple single-user sign-in forward, because email reminders need the jobs saved online, and a sign-in keeps them private.
 
 The first version is a web app. It must work well at phone size, because Jonathan uses an iPhone, as well as on a computer. A native iPhone app may come later.
 
@@ -52,11 +52,11 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 
 ### Reminders
 
-- One notification on the day a job is due.
-- **(proposed)** The first version shows what is due when the app is opened. Notifications come after it, because a web app needs a server to send them while it is closed, and an iPhone only shows them once the site is added to the Home Screen.
-- **(proposed)** Sent at 8:00 am local time, with one time setting for the whole app.
-- **(proposed)** An overdue job stays at the top of Upcoming, marked overdue, and does not notify again.
-- Jobs with no date never notify.
+- Reminders are emails, sent on the day a job is due. No browser or phone notifications.
+- **(proposed)** One email a day at 8:00 am Brisbane time, listing every job due that day by room, with a link to each. No email on days with nothing due.
+- **(proposed)** An overdue job stays at the top of Upcoming, marked overdue, and isn't emailed again.
+- **(proposed)** If the service was down on the due date, the next email includes the jobs it missed.
+- Jobs with no date never send a reminder.
 
 ## Screens (proposed)
 
@@ -94,5 +94,4 @@ Real jobs from Jonathan's Todoist. Use them as sample data and to check that a d
 
 ## Open questions
 
-- Are jobs and photos saved online with a sign-in (proposed), or only in the browser?
 - Do regular chores (vacuum, mop) repeat on a schedule, or sit in the list without a date?
