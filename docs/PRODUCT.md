@@ -15,9 +15,9 @@ The app is a dedicated place for home jobs that says when each one is due again 
 
 ## Who it is for
 
-Jonathan only, for now. Sign-in comes later, so the first version has no accounts, but nothing should make adding them hard.
+Jonathan only, for now. Jonathan wants sign-in later. **(proposed)** Bring a simple single-user sign-in forward, because saving online needs one to keep the data private.
 
-The phone they want it on is an iPhone, if testing there is practical. They haven't built for iPhone before and work on Windows. **(proposed)** Build and test day to day on an Android emulator, and put it on the iPhone later through a cloud Mac build and TestFlight.
+The first version is a web app. It must work well at phone size, because Jonathan uses an iPhone, as well as on a computer. A native iPhone app may come later.
 
 ## The three kinds of job
 
@@ -53,6 +53,7 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 ### Reminders
 
 - One notification on the day a job is due.
+- **(proposed)** The first version shows what is due when the app is opened. Notifications come after it, because a web app needs a server to send them while it is closed, and an iPhone only shows them once the site is added to the Home Screen.
 - **(proposed)** Sent at 8:00 am local time, with one time setting for the whole app.
 - **(proposed)** An overdue job stays at the top of Upcoming, marked overdue, and does not notify again.
 - Jobs with no date never notify.
@@ -68,7 +69,8 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 ## Not in the first version
 
 - A calendar view. Decided against: the list of upcoming dates does the job.
-- Sign-in, syncing between devices, and sharing with other people.
+- Sharing with other people.
+- Native phone and desktop apps.
 - **(proposed)** Multiple homes, an appliance register, suggested maintenance schedules, and importing from Todoist.
 
 ## Test jobs
@@ -92,5 +94,5 @@ Real jobs from Jonathan's Todoist. Use them as sample data and to check that a d
 
 ## Open questions
 
-- How will it be tested on an iPhone? It depends on whether Jonathan has access to a Mac.
+- Are jobs and photos saved online with a sign-in (proposed), or only in the browser?
 - Do regular chores (vacuum, mop) repeat on a schedule, or sit in the list without a date?

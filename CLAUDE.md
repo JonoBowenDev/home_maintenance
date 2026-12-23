@@ -4,13 +4,13 @@ Guidance for Claude Code when working in this repository. Keep it current: when 
 
 ## Project overview
 
-**Home Maintenance** is a Flutter app for tracking the jobs a home needs, organised by room, with reminders and a history of work done.
+**Home Maintenance** is a Flutter web app for tracking the jobs a home needs, organised by room, with reminders and a history of work done.
 
 Status: freshly scaffolded. `lib/main.dart` is still the default counter demo.
 
 Repository: https://github.com/JonoBowenDev/home_maintenance (private, default branch `main`).
 
-Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other tasks, say when each is due again, and keep photos and files with each job. Single user for now; sign-in comes later.
+Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other tasks, say when each is due again, and keep photos and files with each job. Single user for now.
 
 **Read `docs/PRODUCT.md` before building or changing a feature.** It has the full behaviour, screens, sample jobs and open questions. Items marked "(proposed)" there or here are not confirmed: check with Jonathan before building on one, then remove the mark.
 
@@ -22,23 +22,25 @@ Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other ta
 - One notification on the due date. Jobs with no date never notify.
 - Photos and files can be attached to jobs that are to do and jobs that are done.
 - Upcoming dates are shown as a list. Do not build a calendar view.
-- Not in the first version: sign-in, syncing, sharing.
+- Web app first. Design for phone size (iPhone Safari) and make it work on a computer too.
+- Not in the first version: sharing, native apps.
 
 ## Architecture
 
 All proposed. None of these packages are installed yet.
 
-- **Storage:** on the device, in SQLite through `drift`. No server.
-- **Photos and files:** copied into the app's own documents folder. The database stores the relative file name, not the full path or the contents.
-- **State:** `flutter_riverpod`, with screens watching `drift` streams.
-- **Notifications:** `flutter_local_notifications`, scheduled on the device.
-- **Folders:** `lib/data/` (database, repositories), `lib/domain/` (models, due-date rules), `lib/features/<name>/` (screens), `lib/services/` (notifications, files).
+- **Backend:** Supabase through `supabase_flutter`, for the database, sign-in, and photo and file storage.
+- **Access rules:** turn on row level security for every table and keep the storage bucket private, so only the signed-in owner can read their data. Never put the service role key in the app.
+- **Photos and files:** stored in the bucket. The database stores the file path, not the contents.
+- **State:** `flutter_riverpod`, with screens watching repositories.
+- **Notifications:** not in the first version. Later, a daily server job sends web push.
+- **Folders:** `lib/data/` (repositories), `lib/domain/` (models, due-date rules), `lib/features/<name>/` (screens), `lib/services/` (files).
 
-To keep sign-in possible later:
+Rules for data:
 
 - Use UUIDs for ids, not auto-incrementing numbers.
-- Store created and updated times on every record.
-- Screens go through repositories and never touch the database directly.
+- Store the owner's user id and created and updated times on every record.
+- Screens go through repositories and never call Supabase directly.
 
 ## Tech stack
 
@@ -52,7 +54,8 @@ To keep sign-in possible later:
 
 ```sh
 flutter pub get          # install dependencies
-flutter run              # run the app (add -d <device>, e.g. -d windows, -d chrome)
+flutter run -d chrome    # run the web app
+flutter build web        # production build
 flutter analyze          # static analysis / lints
 flutter test             # run tests
 dart format .            # format code
@@ -68,7 +71,8 @@ dart format .            # format code
 
 ## Notes & gotchas
 
-- iOS keeps at most 64 scheduled notifications per app, so schedule only the soonest ones and refresh the list when the app opens.
-- Reschedule or cancel a job's notification whenever it is finished, edited or deleted.
-- The target phone is an iPhone, but development is on Windows, and building for iPhone needs a Mac or a cloud Mac build service. (proposed) Test day to day on an Android emulator, so keep every feature working on both.
+- Avoid packages that don't support web, and don't use `dart:io` for files.
+- A web app can't schedule its own notifications while closed. It needs a server to send web push, and on iPhone the site must be added to the Home Screen.
+- Safari can delete data a site keeps in the browser after 7 days of browser use without a visit, so never keep the only copy of anything there.
+- Supabase's free plan pauses a project after a week without use.
 - `test/widget_test.dart` tests the counter demo. Replace it when the demo goes.
