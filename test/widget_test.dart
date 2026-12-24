@@ -159,6 +159,78 @@ void main() {
     expect(db.categories.any((c) => c.id == 'bathroom'), isTrue);
   });
 
+  testWidgets('adding a someday job after visiting another tab keeps it on '
+      'Someday', (tester) async {
+    // Upcoming is built first, so its Add job button stays alive in the
+    // background while Someday is open. Two buttons used to share one hero
+    // tag, which threw during the page transition.
+    final db = FakeBackend(); // Starts empty, like a new account.
+    await _pumpApp(tester, backend: db);
+
+    await tester.tap(find.text('Someday').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add job'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.enterText(find.byType(TextFormField).first, 'Rebuild stairs');
+    await tester.tap(find.byTooltip('New category'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Outside');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add job'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(db.jobs.single.schedule, isA<SomedaySchedule>());
+
+    // Back from the new job to the list, then tap Someday again.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Someday').last);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Rebuild stairs'), findsOneWidget);
+    expect(find.text('Outside'), findsOneWidget);
+  });
+
+  testWidgets('archiving asks first, and Restore brings the job back', (
+    tester,
+  ) async {
+    final db = await _pumpApp(tester);
+    bool archived() => db.jobs.singleWhere((j) => j.id == 'mow').isArchived;
+
+    await tester.tap(find.text('Mow lawn'));
+    await tester.pumpAndSettle();
+
+    // Cancelling leaves it alone.
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archive'));
+    await tester.pumpAndSettle();
+    expect(find.text('Archive Mow lawn?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(archived(), isFalse);
+
+    // Confirming archives it.
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archive'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Archive'));
+    await tester.pumpAndSettle();
+    expect(archived(), isTrue);
+
+    // Restoring needs no confirmation.
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+    expect(archived(), isFalse);
+  });
+
   testWidgets('shows sign-in when signed out', (tester) async {
     final db = sampleBackend()..auth.signedIn = false;
     await _pumpApp(tester, backend: db);

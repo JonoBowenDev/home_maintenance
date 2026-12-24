@@ -27,6 +27,9 @@ class UpcomingScreen extends ConsumerWidget {
         actions: [if (!wide) const SignOutButton()],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        // Several tabs stay alive at once, so their buttons must not share
+        // the default hero tag.
+        heroTag: null,
         onPressed: () => context.push('/jobs/new'),
         icon: const Icon(Icons.add),
         label: const Text('Add job'),

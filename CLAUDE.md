@@ -82,6 +82,7 @@ dart format .                                                # format code
 
 - Avoid packages that don't support web, and don't use `dart:io` for files.
 - **Build web with `--no-tree-shake-icons`.** On this Flutter version the icon tree shaker gets an empty `recorded_uses_js.json` and keeps only 3 glyphs, so release builds show blank icons. Debug runs are unaffected.
+- Give every `FloatingActionButton` `heroTag: null`. The tab shell keeps visited tabs alive, so two buttons with the default hero tag throw "multiple heroes share the same tag" when a page opens. Widget tests that only visit one tab won't catch this.
 - `image_picker` also exports a `PickedFile` class; import it with `hide PickedFile` where our `PickedFile` is used.
 - In Riverpod 3, `Override` is imported from `package:flutter_riverpod/misc.dart`.
 - `flutter pub` warns that Windows Developer Mode is off (no symlinks). That only matters for desktop builds; web is fine.

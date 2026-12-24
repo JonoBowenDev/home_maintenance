@@ -18,6 +18,9 @@ class CategoriesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Categories')),
       floatingActionButton: FloatingActionButton.extended(
+        // Several tabs stay alive at once, so their buttons must not share
+        // the default hero tag.
+        heroTag: null,
         onPressed: () => createCategoryInteractively(context, ref),
         icon: const Icon(Icons.create_new_folder_outlined),
         label: const Text('New category'),

@@ -54,6 +54,9 @@ class JobScreen extends ConsumerWidget {
       ),
       floatingActionButton: job != null && job.isActive
           ? FloatingActionButton.extended(
+              // Several tabs stay alive at once, so their buttons must not share
+              // the default hero tag.
+              heroTag: null,
               onPressed: () => showMarkDoneSheet(context, job),
               icon: const Icon(Icons.check),
               label: const Text('Done'),
@@ -175,6 +178,32 @@ class JobScreen extends ConsumerWidget {
     WidgetRef ref,
     Job job,
   ) async {
+    // Archiving takes a job off every list, so check first: it is easy to
+    // tap by mistake. Restoring needs no check.
+    if (!job.isArchived) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Archive ${job.name}?'),
+          content: const Text(
+            'It leaves your lists, but its history is kept. You can restore '
+            'it later from its category, under Archived.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Archive'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    if (!context.mounted) return;
     try {
       await ref
           .read(jobRepositoryProvider)
