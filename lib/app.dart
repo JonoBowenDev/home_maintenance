@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/providers.dart';
+import 'data/settings.dart';
 import 'router.dart';
 
 const _seedColor = Color(0xFF2E7D5B);
@@ -35,8 +36,11 @@ class _HomeMaintenanceAppState extends ConsumerState<HomeMaintenanceApp> {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'Home Maintenance',
+      // The "DEBUG" ribbon covered the top-right corner of every screen.
+      debugShowCheckedModeBanner: false,
       theme: _theme(.light),
       darkTheme: _theme(.dark),
+      themeMode: ref.watch(themeModeProvider),
       routerConfig: _router,
     );
   }
@@ -49,6 +53,7 @@ class SetupNeededApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      debugShowCheckedModeBanner: false,
       title: 'Home Maintenance',
       theme: _theme(.light),
       darkTheme: _theme(.dark),

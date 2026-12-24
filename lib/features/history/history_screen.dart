@@ -6,6 +6,7 @@ import '../../data/providers.dart';
 import '../common/async_views.dart';
 import '../common/attachments.dart';
 import '../common/job_tile.dart';
+import '../shell/home_shell.dart';
 
 /// Everything that has been done, newest first, across all jobs (archived
 /// ones included). Can be narrowed to one category.
@@ -28,7 +29,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final attachments = ref.watch(attachmentsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('History')),
+      appBar: AppBar(
+        title: const Text('History'),
+        actions: const [SettingsButton()],
+      ),
       body: AsyncValuesView(
         values: [completions, jobs, categories, attachments],
         onRetry: () => reloadAll(ref),

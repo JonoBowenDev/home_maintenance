@@ -4,27 +4,38 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../domain/due_rules.dart';
+import '../../domain/local_date.dart';
+import '../../domain/models.dart';
 import '../common/async_views.dart';
 import '../common/job_tile.dart';
 import '../shell/home_shell.dart';
+import 'calendar_strip.dart';
 
-/// The first screen: dated jobs, soonest first, overdue ones at the top.
-class UpcomingScreen extends ConsumerWidget {
+/// The first screen: a small two-week calendar, then dated jobs, soonest
+/// first, with overdue ones at the top.
+class UpcomingScreen extends ConsumerStatefulWidget {
   const UpcomingScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<UpcomingScreen> createState() => _UpcomingScreenState();
+}
+
+class _UpcomingScreenState extends ConsumerState<UpcomingScreen> {
+  /// A day picked on the calendar. Null shows every upcoming job.
+  LocalDate? _selected;
+
+  @override
+  Widget build(BuildContext context) {
     final jobs = ref.watch(jobsProvider);
     final categories = ref.watch(categoriesProvider);
     final today = ref.watch(todayProvider);
-    final wide = MediaQuery.sizeOf(context).width >= 720;
 
     Future<void> refresh() => reloadAll(ref);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Upcoming'),
-        actions: [if (!wide) const SignOutButton()],
+        actions: const [SettingsButton()],
       ),
       floatingActionButton: FloatingActionButton.extended(
         // Several tabs stay alive at once, so their buttons must not share
@@ -40,52 +51,114 @@ class UpcomingScreen extends ConsumerWidget {
         builder: (context) {
           final names = {for (final c in categories.value!) c.id: c.name};
           final sections = upcomingSections(jobs.value!, today);
-          if (sections.isEmpty) {
-            return RefreshIndicator(
-              onRefresh: refresh,
-              child: ListView(
-                children: const [
-                  SizedBox(height: 80),
-                  EmptyView(
-                    icon: Icons.event_available_outlined,
-                    title: 'Nothing scheduled',
-                    message:
-                        'Jobs with a due date show here. Add one with the '
-                        'button below.',
-                  ),
-                ],
-              ),
-            );
+          final dueCounts = <LocalDate, int>{};
+          for (final job in [
+            ...sections.overdue,
+            ...sections.today,
+            ...sections.later,
+          ]) {
+            dueCounts.update(job.dueDate!, (n) => n + 1, ifAbsent: () => 1);
           }
+          final selected = _selected;
+
+          Widget tile(Job job) => JobTile(
+            job: job,
+            today: today,
+            categoryName: names[job.categoryId],
+          );
+
           return RefreshIndicator(
             onRefresh: refresh,
             child: ReadableWidth(
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 96),
                 children: [
-                  for (final (title, list, color) in [
-                    (
-                      'Overdue',
-                      sections.overdue,
-                      Theme.of(context).colorScheme.error,
+                  CalendarStrip(
+                    today: today,
+                    dueCounts: dueCounts,
+                    selected: selected,
+                    onSelected: (day) => setState(() => _selected = day),
+                  ),
+                  const Divider(height: 16),
+                  if (selected != null) ...[
+                    _SelectedDayHeader(
+                      day: selected,
+                      onClear: () => setState(() => _selected = null),
                     ),
-                    ('Today', sections.today, null),
-                    ('Coming up', sections.later, null),
-                  ])
-                    if (list.isNotEmpty) ...[
-                      SectionHeader(title, color: color),
-                      for (final job in list)
-                        JobTile(
-                          job: job,
-                          today: today,
-                          categoryName: names[job.categoryId],
-                        ),
-                    ],
+                    if ((dueCounts[selected] ?? 0) == 0)
+                      const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text('Nothing due that day.'),
+                      ),
+                    for (final job in [
+                      ...sections.overdue,
+                      ...sections.today,
+                      ...sections.later,
+                    ])
+                      if (job.dueDate == selected) tile(job),
+                  ] else if (sections.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 24),
+                      child: EmptyView(
+                        icon: Icons.event_available_outlined,
+                        title: 'Nothing scheduled',
+                        message:
+                            'Maintenance jobs with a due date show here, '
+                            'such as cleaning the gutters every year. Add '
+                            'one with the button below.',
+                      ),
+                    )
+                  else
+                    for (final (title, list, color) in [
+                      (
+                        'Overdue',
+                        sections.overdue,
+                        Theme.of(context).colorScheme.error,
+                      ),
+                      ('Today', sections.today, null),
+                      ('Coming up', sections.later, null),
+                    ])
+                      if (list.isNotEmpty) ...[
+                        SectionHeader(title, color: color),
+                        for (final job in list) tile(job),
+                      ],
                 ],
               ),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _SelectedDayHeader extends StatelessWidget {
+  const _SelectedDayHeader({required this.day, required this.onClear});
+
+  final LocalDate day;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Due ${formatShortDate(day)}',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: .bold,
+              ),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: onClear,
+            icon: const Icon(Icons.close, size: 18),
+            label: const Text('Show all'),
+          ),
+        ],
       ),
     );
   }

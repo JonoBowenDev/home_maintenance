@@ -69,19 +69,32 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 
 ## Screens
 
-1. **Upcoming**, the first screen: dated jobs with the soonest first and overdue ones at the top.
-2. **Someday**: jobs with no date.
+1. **Upcoming**, the first screen: a small two-week calendar (dots on days with jobs due; tap a day to see its jobs), then dated jobs with the soonest first and overdue ones at the top.
+2. **Anytime** (was "Someday"): one-off jobs with no date. A line at the top says so once, instead of labelling every job.
 3. **Categories**: pick a category to see all its jobs, or add a new one.
 4. **History**: everything that has been done, newest first.
 5. **Job**: details, photos and files, its own timeline, and a "Done" button.
 6. **Add or edit job**: name, category, and kind of job. Name and category are enough to save.
+7. **Settings** (gear icon): light, dark or device theme; what belongs in the app; add a sample job; sign out.
+
+On a computer, photos and files can be dragged from a folder onto a job or onto the Done panel. Each category shows an icon picked from its name.
 
 ## Not in the first version
 
-- A calendar view. Decided against: the list of upcoming dates does the job.
+- A full calendar view. Decided against: the list of upcoming dates does the job, with only the small two-week strip above it.
 - Sharing with other people.
 - Native phone and desktop apps.
 - **(proposed)** Multiple homes, an appliance register, suggested maintenance schedules, and importing from Todoist.
+
+## What belongs in the app (proposed)
+
+Maintenance, not chores. A job belongs if skipping it would lead to damage, a repair bill, a safety risk or a voided warranty. Cleaning that protects something counts (gutters, fridge coils, dryer vent, range hood filter, air-conditioner filters); everyday cleaning doesn't (vacuuming, mopping, wiping benches). The rule is shown in Settings and hinted at when adding a job.
+
+If confirmed, the Vacuum and Mop sample jobs below should go, and "Any job can repeat, including chores such as vacuuming" above should change.
+
+## Categories (proposed)
+
+Organise by **where** a job is, not by trade. Suggested set: Kitchen, Bathroom, Laundry, Living and bedrooms, Exterior (roof, gutters, walls, windows), Garden and yard, Garage and shed, and **Whole house** for systems that run through the home (electrical, plumbing, hot water, air conditioning, smoke alarms, solar, pest control). "Electrical" would become part of Whole house.
 
 ## Test jobs
 

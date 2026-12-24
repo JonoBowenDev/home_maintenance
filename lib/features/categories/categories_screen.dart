@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../common/async_views.dart';
+import '../common/category_icons.dart';
+import '../shell/home_shell.dart';
 import 'category_dialogs.dart';
 
 /// Every category, with how many jobs are still to do in each.
@@ -16,7 +18,10 @@ class CategoriesScreen extends ConsumerWidget {
     final jobs = ref.watch(jobsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Categories')),
+      appBar: AppBar(
+        title: const Text('Categories'),
+        actions: const [SettingsButton()],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         // Several tabs stay alive at once, so their buttons must not share
         // the default hero tag.
@@ -35,8 +40,8 @@ class CategoriesScreen extends ConsumerWidget {
               icon: Icons.folder_outlined,
               title: 'No categories yet',
               message:
-                  'Categories group your jobs, usually by room. Add one, '
-                  'such as Bathroom or Outside.',
+                  'Categories group your jobs by where they are in the home. '
+                  'Add one, such as Bathroom, Exterior or Whole house.',
             );
           }
           return RefreshIndicator(
@@ -54,7 +59,7 @@ class CategoriesScreen extends ConsumerWidget {
                             )
                             .length;
                         return ListTile(
-                          leading: const Icon(Icons.folder_outlined),
+                          leading: CategoryAvatar(category.name),
                           title: Text(category.name),
                           subtitle: Text(
                             count == 1 ? '1 job to do' : '$count jobs to do',

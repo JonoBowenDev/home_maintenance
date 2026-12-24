@@ -44,6 +44,9 @@ dependencies:
   uuid: ^4.7.0
   flutter_web_plugins:
     sdk: flutter
+  desktop_drop: ^0.8.0
+  shared_preferences: ^2.5.6
+  web: ^1.1.2
 
 dev_dependencies:
   flutter_test:

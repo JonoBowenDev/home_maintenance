@@ -6,6 +6,7 @@ import '../../data/providers.dart';
 import '../../domain/local_date.dart';
 import '../../domain/models.dart';
 import '../common/async_views.dart';
+import '../common/category_icons.dart';
 import '../common/errors.dart';
 import '../common/job_tile.dart';
 import 'category_dialogs.dart';
@@ -31,7 +32,15 @@ class CategoryScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(category?.name ?? 'Category'),
+        title: Row(
+          children: [
+            if (category != null) ...[
+              CategoryAvatar(category.name, radius: 16),
+              const SizedBox(width: 12),
+            ],
+            Flexible(child: Text(category?.name ?? 'Category')),
+          ],
+        ),
         actions: [
           if (category != null)
             PopupMenuButton<_Action>(
@@ -185,7 +194,7 @@ class _JobSections extends StatelessWidget {
             for (final job in dated) JobTile(job: job, today: today),
           ],
           if (someday.isNotEmpty) ...[
-            const SectionHeader('Someday'),
+            const SectionHeader('Anytime'),
             for (final job in someday) JobTile(job: job, today: today),
           ],
           if (dated.isEmpty && someday.isEmpty)

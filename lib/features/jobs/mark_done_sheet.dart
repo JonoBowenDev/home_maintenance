@@ -9,6 +9,7 @@ import '../../services/file_picking.dart';
 import '../../services/picked_file.dart';
 import '../common/attachments.dart';
 import '../common/errors.dart';
+import '../common/file_drop_zone.dart';
 import '../common/job_tile.dart';
 
 /// Opens the "Mark as done" sheet. Returns true if the job was recorded.
@@ -35,7 +36,7 @@ class _MarkDoneSheet extends ConsumerStatefulWidget {
 class _MarkDoneSheetState extends ConsumerState<_MarkDoneSheet> {
   late LocalDate _doneOn = ref.read(todayProvider);
   final _notes = TextEditingController();
-  final List<PickedFile> _photos = [];
+  final List<PickedFile> _files = [];
   bool _saving = false;
 
   @override
@@ -62,11 +63,22 @@ class _MarkDoneSheetState extends ConsumerState<_MarkDoneSheet> {
   Future<void> _addPhotos() async {
     try {
       final picked = await pickPhotos();
-      setState(() => _photos.addAll(picked));
+      setState(() => _files.addAll(picked));
     } catch (error) {
       if (mounted) showErrorSnackBar(context, error);
     }
   }
+
+  Future<void> _addFile() async {
+    try {
+      final picked = await pickAnyFile();
+      if (picked != null) setState(() => _files.add(picked));
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
+    }
+  }
+
+  void _cancel() => Navigator.of(context).pop(false);
 
   Future<void> _save() async {
     setState(() => _saving = true);
@@ -80,17 +92,17 @@ class _MarkDoneSheetState extends ConsumerState<_MarkDoneSheet> {
         ..invalidate(completionsProvider);
       // The job is recorded now. If photos fail, don't record it twice:
       // say so and let them be added from the job's history instead.
-      String? photoProblem;
-      if (_photos.isNotEmpty) {
+      String? uploadProblem;
+      if (_files.isNotEmpty) {
         try {
           await uploadAll(
             ref,
             jobId: widget.job.id,
             completionId: completionId,
-            files: _photos,
+            files: _files,
           );
         } catch (error) {
-          photoProblem = friendlyError(error);
+          uploadProblem = friendlyError(error);
         }
       }
       final outcome = planCompletion(widget.job, _doneOn);
@@ -102,9 +114,9 @@ class _MarkDoneSheetState extends ConsumerState<_MarkDoneSheet> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            photoProblem == null
+            uploadProblem == null
                 ? summary
-                : '$summary Some photos didn\'t upload ($photoProblem). '
+                : '$summary Some files didn\'t upload ($uploadProblem). '
                       'Add them from the job\'s history.',
           ),
         ),
@@ -122,81 +134,128 @@ class _MarkDoneSheetState extends ConsumerState<_MarkDoneSheet> {
   Widget build(BuildContext context) {
     final outcome = planCompletion(widget.job, _doneOn);
     final theme = Theme.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        0,
-        24,
-        24 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: [
-            Text('Mark as done', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(widget.job.name, style: theme.textTheme.bodyLarge),
-            const SizedBox(height: 16),
-            ListTile(
-              contentPadding: .zero,
-              leading: const Icon(Icons.event_available_outlined),
-              title: const Text('Done on'),
-              subtitle: Text(formatShortDate(_doneOn)),
-              trailing: TextButton(
-                onPressed: _saving ? null : _pickDate,
-                child: const Text('Change'),
-              ),
-            ),
-            if (outcome case RescheduleOutcome(:final nextDue))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  'Next due ${formatShortDate(nextDue)}',
-                  style: TextStyle(color: theme.colorScheme.primary),
-                ),
-              ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _notes,
-              enabled: !_saving,
-              minLines: 2,
-              maxLines: 5,
-              textCapitalization: .sentences,
-              decoration: const InputDecoration(
-                labelText: 'Notes (optional)',
-                hintText: 'What was done, parts used, who did it',
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _saving ? null : _addPhotos,
-                  icon: const Icon(Icons.add_a_photo_outlined),
-                  label: const Text('Add photos'),
-                ),
-                const SizedBox(width: 12),
-                if (_photos.isNotEmpty)
-                  Text(
-                    _photos.length == 1
-                        ? '1 photo'
-                        : '${_photos.length} photos',
+    return FileDropZone(
+      label: 'Drop to add to this record',
+      enabled: !_saving,
+      onFiles: (files) async => setState(() => _files.addAll(files)),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          0,
+          24,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .stretch,
+            children: [
+              Row(
+                crossAxisAlignment: .start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: .start,
+                      children: [
+                        Text('Mark as done', style: theme.textTheme.titleLarge),
+                        const SizedBox(height: 4),
+                        Text(widget.job.name, style: theme.textTheme.bodyLarge),
+                      ],
+                    ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.check),
-              label: Text(_saving ? 'Saving…' : 'Done'),
-            ),
-          ],
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: _saving ? null : _cancel,
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: .zero,
+                leading: const Icon(Icons.event_available_outlined),
+                title: const Text('Done on'),
+                subtitle: Text(formatShortDate(_doneOn)),
+                trailing: TextButton(
+                  onPressed: _saving ? null : _pickDate,
+                  child: const Text('Change'),
+                ),
+              ),
+              if (outcome case RescheduleOutcome(:final nextDue))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Next due ${formatShortDate(nextDue)}',
+                    style: TextStyle(color: theme.colorScheme.primary),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _notes,
+                enabled: !_saving,
+                minLines: 2,
+                maxLines: 5,
+                textCapitalization: .sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                  hintText: 'What was done, parts used, who did it',
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: .center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _saving ? null : _addPhotos,
+                    icon: const Icon(Icons.add_a_photo_outlined),
+                    label: const Text('Add photos'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _saving ? null : _addFile,
+                    icon: const Icon(Icons.attach_file),
+                    label: const Text('Add file'),
+                  ),
+                  if (_files.isNotEmpty)
+                    Text(
+                      _files.length == 1
+                          ? '1 file added'
+                          : '${_files.length} files added',
+                    ),
+                ],
+              ),
+              if (canDragFiles(context))
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Or drag photos and files from a folder onto this panel.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: .end,
+                children: [
+                  TextButton(
+                    onPressed: _saving ? null : _cancel,
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: _saving ? null : _save,
+                    icon: _saving
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check),
+                    label: Text(_saving ? 'Saving…' : 'Done'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

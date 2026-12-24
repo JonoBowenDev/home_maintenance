@@ -12,6 +12,7 @@ class JobTile extends StatelessWidget {
     required this.job,
     required this.today,
     this.categoryName,
+    this.showSchedule = true,
   });
 
   final Job job;
@@ -21,15 +22,19 @@ class JobTile extends StatelessWidget {
   /// category.
   final String? categoryName;
 
+  /// Whether to say what kind of job it is ("Every 2 weeks"). Off on a
+  /// screen where every job is the same kind.
+  final bool showSchedule;
+
   @override
   Widget build(BuildContext context) {
     final subtitle = [
       ?categoryName,
-      describeSchedule(job.schedule),
+      if (showSchedule) describeSchedule(job.schedule),
     ].join(' · ');
     return ListTile(
       title: Text(job.name),
-      subtitle: Text(subtitle),
+      subtitle: subtitle.isEmpty ? null : Text(subtitle),
       trailing: _trailing(context),
       onTap: () => context.push('/jobs/${job.id}'),
     );

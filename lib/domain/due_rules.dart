@@ -108,5 +108,5 @@ String describeDue(LocalDate due, LocalDate today) {
 String describeSchedule(Schedule schedule) => switch (schedule) {
   RepeatingSchedule(:final interval) => interval.toString(),
   DatedSchedule() => 'One-off',
-  SomedaySchedule() => 'One-off, no date',
+  SomedaySchedule() => 'One-off, any time',
 };

@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:home_maintenance/app.dart';
 import 'package:home_maintenance/domain/local_date.dart';
 import 'package:home_maintenance/domain/models.dart';
+import 'package:home_maintenance/features/upcoming/calendar_strip.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 
@@ -12,15 +14,19 @@ final _today = LocalDate(2026, 5, 10);
 Future<FakeBackend> _pumpApp(
   WidgetTester tester, {
   FakeBackend? backend,
+  Size? size,
+  Map<String, Object> savedPreferences = const {},
 }) async {
   final db = backend ?? sampleBackend();
   // A phone-sized window, the main way the app is used.
-  tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+  tester.view.physicalSize = size ?? const Size(390 * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues(savedPreferences);
+  final preferences = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: db.overrides(today: _today),
+      overrides: db.overrides(today: _today, preferences: preferences),
       child: const HomeMaintenanceApp(),
     ),
   );
@@ -52,16 +58,23 @@ void main() {
     expect(gutters < mow && mow < leak, isTrue);
   });
 
-  testWidgets('Someday lists undated jobs by category', (tester) async {
+  testWidgets('Anytime lists undated jobs by category, without repeating '
+      'their kind', (tester) async {
     await _pumpApp(tester);
 
-    await tester.tap(find.text('Someday').last);
+    await tester.tap(find.text('Anytime').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Rebuild stairs'), findsOneWidget);
     expect(find.text('Add shower door handle'), findsOneWidget);
     expect(find.text('Bathroom'), findsOneWidget);
     expect(find.text('Mow lawn'), findsNothing);
+    // Said once at the top, not on every job.
+    expect(
+      find.textContaining('One-off jobs with no due date'),
+      findsOneWidget,
+    );
+    expect(find.text('One-off, any time'), findsNothing);
   });
 
   testWidgets('marking a late repeating job done counts from the day done', (
@@ -160,14 +173,14 @@ void main() {
   });
 
   testWidgets('adding a someday job after visiting another tab keeps it on '
-      'Someday', (tester) async {
+      'Anytime', (tester) async {
     // Upcoming is built first, so its Add job button stays alive in the
-    // background while Someday is open. Two buttons used to share one hero
+    // background while Anytime is open. Two buttons used to share one hero
     // tag, which threw during the page transition.
     final db = FakeBackend(); // Starts empty, like a new account.
     await _pumpApp(tester, backend: db);
 
-    await tester.tap(find.text('Someday').last);
+    await tester.tap(find.text('Anytime').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add job'));
     await tester.pumpAndSettle();
@@ -184,10 +197,10 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(db.jobs.single.schedule, isA<SomedaySchedule>());
 
-    // Back from the new job to the list, then tap Someday again.
+    // Back from the new job to the list, then tap Anytime again.
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Someday').last);
+    await tester.tap(find.text('Anytime').last);
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
@@ -204,10 +217,11 @@ void main() {
     await tester.tap(find.text('Mow lawn'));
     await tester.pumpAndSettle();
 
+    // The buttons sit by the job's details, not in a hidden menu.
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+
     // Cancelling leaves it alone.
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Archive'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Archive'));
     await tester.pumpAndSettle();
     expect(find.text('Archive Mow lawn?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
@@ -215,20 +229,132 @@ void main() {
     expect(archived(), isFalse);
 
     // Confirming archives it.
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Archive'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Archive'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Archive'));
     await tester.pumpAndSettle();
     expect(archived(), isTrue);
 
-    // Restoring needs no confirmation.
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Restore'));
+    // The archived banner has Restore right in it; no confirmation needed.
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
     await tester.pumpAndSettle();
     expect(archived(), isFalse);
+  });
+
+  testWidgets('the Done panel can be cancelled with a button', (tester) async {
+    final db = await _pumpApp(tester);
+
+    await tester.tap(find.text('Mow lawn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FloatingActionButton, 'Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mark as done'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mark as done'), findsNothing);
+    expect(db.completions, isEmpty);
+
+    // The close button in the corner does the same.
+    await tester.tap(find.widgetWithText(FloatingActionButton, 'Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mark as done'), findsNothing);
+    expect(db.completions, isEmpty);
+  });
+
+  testWidgets('tapping a day on the calendar shows only that day\'s jobs', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+
+    // Today (Sunday 10 May) has Mow lawn; the leak is due on the 20th, in
+    // the next fortnight.
+    expect(find.text('May 2026'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next two weeks'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CalendarStrip),
+        matching: find.text('20'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Due Wed 20 May 2026'), findsOneWidget);
+    expect(find.text('Fix water tank overflow leak'), findsOneWidget);
+    expect(find.text('Mow lawn'), findsNothing);
+
+    await tester.tap(find.text('Show all'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mow lawn'), findsOneWidget);
+  });
+
+  testWidgets('light or dark mode can be chosen and is remembered', (
+    tester,
+  ) async {
+    await _pumpApp(tester, savedPreferences: {'theme_mode': 'dark'});
+    MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app().themeMode, ThemeMode.dark);
+    expect(app().debugShowCheckedModeBanner, isFalse);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+
+    expect(app().themeMode, ThemeMode.light);
+    final saved = await SharedPreferences.getInstance();
+    expect(saved.getString('theme_mode'), 'light');
+  });
+
+  testWidgets('the sample job comes with history, photos and a PDF', (
+    tester,
+  ) async {
+    final db = await _pumpApp(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Add sample job'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Add sample job'));
+    // Drawing the sample photos is real async work, outside fake time, so
+    // let real time pass until the job has all four of its files.
+    for (var i = 0; i < 100 && db.attachments.length < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    final job = db.jobs.singleWhere((j) => j.name.contains('(sample)'));
+    // Filed under the existing outdoor category, not a new one.
+    expect(job.categoryId, 'outside');
+    expect(db.completions.where((c) => c.jobId == job.id), hasLength(3));
+    // Next due one year after the latest service, 6 months ago.
+    expect(job.dueDate, _today.addMonths(-6).addYears(1));
+    final files = db.attachments.where((a) => a.jobId == job.id).toList();
+    expect(files.where((a) => a.isImage), hasLength(3));
+    expect(
+      files.where((a) => a.contentType == 'application/pdf'),
+      hasLength(1),
+    );
+    // It opens the new job.
+    expect(find.text('Service hot water system (sample)'), findsWidgets);
+  });
+
+  testWidgets('categories show an icon that matches their name', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text('Categories').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.shower), findsOneWidget); // Bathroom
+    expect(find.byIcon(Icons.house), findsOneWidget); // Outside
   });
 
   testWidgets('shows sign-in when signed out', (tester) async {

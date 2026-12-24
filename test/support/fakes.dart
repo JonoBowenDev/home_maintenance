@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:home_maintenance/data/providers.dart';
 import 'package:home_maintenance/data/repositories.dart';
+import 'package:home_maintenance/data/settings.dart';
 import 'package:home_maintenance/domain/due_rules.dart';
 import 'package:home_maintenance/domain/local_date.dart';
 import 'package:home_maintenance/domain/models.dart';
 import 'package:home_maintenance/services/picked_file.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// In-memory stand-ins for the Supabase repositories, so screens can be
 /// tested without a server. They follow the same rules as the database.
@@ -24,7 +26,11 @@ class FakeBackend {
   late final jobRepository = _FakeJobRepository(this);
   late final attachmentRepository = _FakeAttachmentRepository(this);
 
-  List<Override> overrides({required LocalDate today}) => [
+  List<Override> overrides({
+    required LocalDate today,
+    required SharedPreferences preferences,
+  }) => [
+    sharedPreferencesProvider.overrideWithValue(preferences),
     authRepositoryProvider.overrideWithValue(auth),
     categoryRepositoryProvider.overrideWithValue(categoryRepository),
     jobRepositoryProvider.overrideWithValue(jobRepository),

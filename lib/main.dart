@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'data/providers.dart';
+import 'data/settings.dart';
 import 'data/supabase_repositories.dart';
 
 /// Connection details come from `--dart-define-from-file=env.json` (see
@@ -26,10 +28,12 @@ Future<void> main() async {
 
   await Supabase.initialize(url: _supabaseUrl, publishableKey: _supabaseKey);
   final client = Supabase.instance.client;
+  final preferences = await SharedPreferences.getInstance();
 
   runApp(
     ProviderScope(
       overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
         authRepositoryProvider.overrideWithValue(
           SupabaseAuthRepository(client),
         ),

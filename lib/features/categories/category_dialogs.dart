@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../domain/models.dart';
+import '../common/category_icons.dart';
 import '../common/errors.dart';
 
 /// Asks for a category name. Returns null if cancelled.
@@ -57,9 +58,14 @@ class _CategoryNameDialogState extends State<_CategoryNameDialog> {
         autofocus: true,
         maxLength: 80,
         textCapitalization: .sentences,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           labelText: 'Name',
-          hintText: 'For example, Bathroom or Outside',
+          hintText: 'For example, Bathroom or Exterior',
+          // The icon follows the name as it's typed.
+          prefixIcon: ListenableBuilder(
+            listenable: _controller,
+            builder: (context, _) => Icon(iconForCategory(_controller.text)),
+          ),
         ),
         onSubmitted: (_) => _submit(),
       ),

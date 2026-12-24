@@ -1,8 +1,5 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../../data/providers.dart';
 
 const _destinations = [
   (
@@ -10,7 +7,7 @@ const _destinations = [
     selected: Icons.event_note,
     label: 'Upcoming',
   ),
-  (icon: Icons.inbox_outlined, selected: Icons.inbox, label: 'Someday'),
+  (icon: Icons.checklist_outlined, selected: Icons.checklist, label: 'Anytime'),
   (icon: Icons.folder_outlined, selected: Icons.folder, label: 'Categories'),
   (icon: Icons.history_outlined, selected: Icons.history, label: 'History'),
 ];
@@ -39,15 +36,6 @@ class HomeShell extends StatelessWidget {
               selectedIndex: navigationShell.currentIndex,
               onDestinationSelected: _select,
               labelType: .all,
-              trailing: const Expanded(
-                child: Align(
-                  alignment: .bottomCenter,
-                  child: Padding(
-                    padding: EdgeInsets.only(bottom: 16),
-                    child: SignOutButton(),
-                  ),
-                ),
-              ),
               destinations: [
                 for (final d in _destinations)
                   NavigationRailDestination(
@@ -81,35 +69,17 @@ class HomeShell extends StatelessWidget {
   }
 }
 
-class SignOutButton extends ConsumerWidget {
-  const SignOutButton({super.key});
+/// The gear in the top bar of each main screen: light or dark mode, the
+/// sample job, and signing out.
+class SettingsButton extends StatelessWidget {
+  const SettingsButton({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return IconButton(
-      tooltip: 'Sign out',
-      icon: const Icon(Icons.logout),
-      onPressed: () async {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Sign out?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Sign out'),
-              ),
-            ],
-          ),
-        );
-        if (confirmed != true) return;
-        await ref.read(authRepositoryProvider).signOut();
-        refreshAllData(ref);
-      },
+      tooltip: 'Settings',
+      icon: const Icon(Icons.settings_outlined),
+      onPressed: () => context.push('/settings'),
     );
   }
 }

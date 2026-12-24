@@ -74,6 +74,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         style: theme.textTheme.headlineSmall,
                         textAlign: .center,
                       ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Stay on top of the upkeep that protects your home.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: .center,
+                      ),
                       const SizedBox(height: 32),
                       TextFormField(
                         controller: _email,

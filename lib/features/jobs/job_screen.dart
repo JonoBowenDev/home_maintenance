@@ -7,7 +7,9 @@ import '../../domain/due_rules.dart';
 import '../../domain/models.dart';
 import '../common/async_views.dart';
 import '../common/attachments.dart';
+import '../common/category_icons.dart';
 import '../common/errors.dart';
+import '../common/file_drop_zone.dart';
 import '../common/job_tile.dart';
 import 'mark_done_sheet.dart';
 
@@ -33,24 +35,6 @@ class JobScreen extends ConsumerWidget {
         leading: BackButton(
           onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
-        actions: [
-          if (job != null) ...[
-            IconButton(
-              tooltip: 'Edit',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => context.push('/jobs/${job.id}/edit'),
-            ),
-            PopupMenuButton<String>(
-              onSelected: (_) => _toggleArchived(context, ref, job),
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: 'archive',
-                  child: Text(job.isArchived ? 'Restore' : 'Archive'),
-                ),
-              ],
-            ),
-          ],
-        ],
       ),
       floatingActionButton: job != null && job.isActive
           ? FloatingActionButton.extended(
@@ -85,87 +69,124 @@ class JobScreen extends ConsumerWidget {
               .toList();
           final due = job.dueDate;
 
-          return ReadableWidth(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-              children: [
-                if (job.isArchived)
-                  _Banner(
-                    icon: Icons.archive_outlined,
-                    text:
-                        'Archived. It is off your lists but its history is '
-                        'kept. Restore it from the menu.',
-                  ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (categoryName != null)
-                      Chip(
-                        avatar: const Icon(Icons.folder_outlined, size: 18),
-                        label: Text(categoryName),
+          // Photos and files dragged onto the page are kept with the job.
+          return FileDropZone(
+            label: 'Drop to attach to this job',
+            onFiles: (files) => uploadAll(ref, jobId: job.id, files: files),
+            child: ReadableWidth(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                children: [
+                  if (job.isArchived)
+                    _Banner(
+                      icon: Icons.archive_outlined,
+                      text:
+                          'Archived. It is off your lists, but its history is '
+                          'kept.',
+                      action: FilledButton.tonalIcon(
+                        onPressed: () => _toggleArchived(context, ref, job),
+                        icon: const Icon(Icons.unarchive_outlined),
+                        label: const Text('Restore'),
                       ),
-                    Chip(
-                      avatar: Icon(
-                        job.schedule is RepeatingSchedule
-                            ? Icons.repeat
-                            : Icons.event_outlined,
-                        size: 18,
-                      ),
-                      label: Text(describeSchedule(job.schedule)),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (job.finishedOn case final finished?)
-                  Text(
-                    'Finished ${formatShortDate(finished)}',
-                    style: theme.textTheme.titleMedium,
-                  )
-                else if (due != null && !job.isArchived)
                   Wrap(
                     spacing: 8,
-                    crossAxisAlignment: .center,
+                    runSpacing: 8,
                     children: [
-                      Text(
-                        describeDue(due, today),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: due < today ? theme.colorScheme.error : null,
+                      if (categoryName != null)
+                        Chip(
+                          avatar: Icon(iconForCategory(categoryName), size: 18),
+                          label: Text(categoryName),
                         ),
-                      ),
-                      Text(
-                        formatShortDate(due),
-                        style: theme.textTheme.bodyMedium,
+                      Chip(
+                        avatar: Icon(
+                          job.schedule is RepeatingSchedule
+                              ? Icons.repeat
+                              : Icons.event_outlined,
+                          size: 18,
+                        ),
+                        label: Text(describeSchedule(job.schedule)),
                       ),
                     ],
-                  )
-                else if (due == null)
-                  Text('No due date', style: theme.textTheme.titleMedium),
-                if (job.notes.isNotEmpty) ...[
+                  ),
                   const SizedBox(height: 16),
-                  Text(job.notes),
+                  if (job.finishedOn case final finished?)
+                    Text(
+                      'Finished ${formatShortDate(finished)}',
+                      style: theme.textTheme.titleMedium,
+                    )
+                  else if (due != null && !job.isArchived)
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: .center,
+                      children: [
+                        Text(
+                          describeDue(due, today),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: due < today ? theme.colorScheme.error : null,
+                          ),
+                        ),
+                        Text(
+                          formatShortDate(due),
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ],
+                    )
+                  else if (due == null)
+                    Text('No due date', style: theme.textTheme.titleMedium),
+                  if (job.notes.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(job.notes),
+                  ],
+                  const SizedBox(height: 16),
+                  // Kept right by the job's details, where they're easy to find.
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => context.push('/jobs/${job.id}/edit'),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit'),
+                      ),
+                      if (!job.isArchived)
+                        OutlinedButton.icon(
+                          onPressed: () => _toggleArchived(context, ref, job),
+                          icon: const Icon(Icons.archive_outlined),
+                          label: const Text('Archive'),
+                        ),
+                    ],
+                  ),
+                  const Divider(height: 32),
+                  Text('Photos and files', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  AttachmentGallery(attachments: jobFiles),
+                  if (jobFiles.isNotEmpty) const SizedBox(height: 8),
+                  AddAttachmentButtons(jobId: job.id),
+                  if (canDragFiles(context))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Or drag photos and files from a folder onto this page.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  const Divider(height: 32),
+                  Text('History', style: theme.textTheme.titleSmall),
+                  if (history.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text('Not done yet.'),
+                    ),
+                  for (final completion in history)
+                    _TimelineEntry(
+                      completion: completion,
+                      attachments: attachments.value!
+                          .where((a) => a.completionId == completion.id)
+                          .toList(),
+                    ),
                 ],
-                const Divider(height: 32),
-                Text('Photos and files', style: theme.textTheme.titleSmall),
-                const SizedBox(height: 8),
-                AttachmentGallery(attachments: jobFiles),
-                if (jobFiles.isNotEmpty) const SizedBox(height: 8),
-                AddAttachmentButtons(jobId: job.id),
-                const Divider(height: 32),
-                Text('History', style: theme.textTheme.titleSmall),
-                if (history.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text('Not done yet.'),
-                  ),
-                for (final completion in history)
-                  _TimelineEntry(
-                    completion: completion,
-                    attachments: attachments.value!
-                        .where((a) => a.completionId == completion.id)
-                        .toList(),
-                  ),
-              ],
+              ),
             ),
           );
         },
@@ -222,10 +243,11 @@ class JobScreen extends ConsumerWidget {
 }
 
 class _Banner extends StatelessWidget {
-  const _Banner({required this.icon, required this.text});
+  const _Banner({required this.icon, required this.text, this.action});
 
   final IconData icon;
   final String text;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -245,6 +267,10 @@ class _Banner extends StatelessWidget {
                 style: TextStyle(color: scheme.onSecondaryContainer),
               ),
             ),
+            if (action case final action?) ...[
+              const SizedBox(width: 8),
+              action,
+            ],
           ],
         ),
       ),

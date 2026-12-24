@@ -206,6 +206,8 @@ class _JobFormState extends ConsumerState<_JobForm> {
               decoration: const InputDecoration(
                 labelText: 'Job',
                 hintText: 'For example, Clean gutters',
+                helperText:
+                    'Upkeep that protects the home, not everyday chores.',
               ),
               validator: (value) => (value == null || value.trim().isEmpty)
                   ? 'Give the job a name'
@@ -268,7 +270,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   ButtonSegment(
                     value: _Kind.someday,
                     icon: Icon(Icons.inbox_outlined),
-                    label: Text('No date'),
+                    label: Text('Anytime'),
                   ),
                 ],
                 selected: {_kind},
@@ -339,7 +341,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
                 ),
               if (_kind == _Kind.someday)
                 Text(
-                  'No reminder. It waits on the Someday list.',
+                  'No due date and no reminder. It waits on the Anytime list.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
             ],

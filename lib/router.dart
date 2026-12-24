@@ -11,7 +11,8 @@ import 'features/history/history_screen.dart';
 import 'features/jobs/job_form_screen.dart';
 import 'features/jobs/job_screen.dart';
 import 'features/shell/home_shell.dart';
-import 'features/someday/someday_screen.dart';
+import 'features/anytime/anytime_screen.dart';
+import 'features/settings/settings_screen.dart';
 import 'features/upcoming/upcoming_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -69,8 +70,8 @@ GoRouter createRouter(AuthRepository auth) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/someday',
-                builder: (context, state) => const SomedayScreen(),
+                path: '/anytime',
+                builder: (context, state) => const AnytimeScreen(),
               ),
             ],
           ),
@@ -99,6 +100,11 @@ GoRouter createRouter(AuthRepository auth) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/settings',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SettingsScreen(),
       ),
       // Job screens cover the whole window, above the navigation bar.
       GoRoute(

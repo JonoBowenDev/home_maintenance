@@ -24,7 +24,9 @@ Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other ta
 - A repeating job is next due one interval after the day it was **done**, never the day it was scheduled.
 - Reminders are one email at 8 am Brisbane time listing the jobs due that day, grouped by category with a link to each. An overdue job stays at the top of the list and isn't emailed again. Missed days catch up. No push or browser notifications. Jobs with no date never send one.
 - Photos and files can be attached to jobs that are to do and jobs that are done.
-- Upcoming dates are shown as a list. Do not build a calendar view.
+- Upcoming dates are shown as a list, with a small two-week calendar strip above it (Jonathan asked for it on 24 Dec 2026; tapping a day shows that day's jobs). Keep it small: don't grow it into a full calendar view.
+- Screens: Upcoming, Anytime, Categories, History, Job, Add/Edit job, Settings. "Anytime" is the screen for one-off jobs with no date (it was called "Someday"). The code and database still call that kind `someday` (`SomedaySchedule`, `kind = 'someday'`); the route is `/anytime`.
+- Scope: the app is for maintenance, not chores. Rule shown in Settings: would skipping it lead to damage, a repair bill, a safety risk or a voided warranty? (proposed as the official rule; see docs/PRODUCT.md).
 - Web app first. Design for phone size (iPhone Safari) and make it work on a computer too.
 - Not in the first version: sharing, native apps, cost on completions.
 
@@ -40,6 +42,10 @@ Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other ta
 - **Reminder emails:** Supabase Cron (`supabase/cron.sql`, 22:00 UTC) calls the `send-reminders` Edge Function (`supabase/functions/send-reminders/index.ts`), which sends one email per owner through Resend. It is authorised by an `x-cron-secret` header, with the gateway's JWT check off. `?dry_run=1` returns the emails without sending.
 - **Reminder tracking:** `jobs.last_reminded_for` records which due date each job was last emailed for. Each run sends jobs due today or earlier that haven't been emailed for that date, so a rerun never sends twice and a missed day catches up. Changing a job's due date (editing, or finishing a repeating job) clears it.
 - **Configuration:** `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` come from `--dart-define-from-file=env.json` (gitignored; copy `env.example.json`). Without them the app shows a "setup needed" screen.
+- **Settings:** `/settings`, opened from the gear on each main screen. Light, dark or device theme, saved in the browser with `shared_preferences` (`lib/data/settings.dart`); losing it only resets the choice. Also the "Add sample job" button and sign-out.
+- **Drag and drop:** `FileDropZone` (`desktop_drop`) on the Job screen and the Done panel. Dropped photos are shrunk in the browser with a canvas (`lib/services/image_shrink_web.dart`, picked by a conditional import so tests use a stub).
+- **Category icons:** `iconForCategory` in `lib/features/common/category_icons.dart` matches words in the name (Bathroom → shower). It is a keyword list, not AI: instant, offline and free. Add words there for new rooms.
+- **Sample job:** `lib/features/settings/sample_job.dart` adds "Service hot water system (sample)" with three completions, notes, three drawn PNG photos and a generated PDF (`lib/services/sample_files.dart`), through the normal repositories. Like all history it can only be archived, not deleted.
 - **Folders:** `lib/data/` (repositories, providers, row mapping), `lib/domain/` (models, `LocalDate`, due-date rules), `lib/features/<name>/` (screens; shared widgets in `features/common/`), `lib/services/` (file picking).
 
 Rules for data:
@@ -53,7 +59,7 @@ Rules for data:
 - Flutter 3.50 (stable), Dart SDK `^3.14.3`
 - Material widgets come from the `material_ui` package: import `package:material_ui/material_ui.dart`, not `package:flutter/material.dart`.
 - Dart dot-shorthand syntax is in use (e.g. `.fromSeed(...)`, `mainAxisAlignment: .center`).
-- Packages: `supabase_flutter`, `flutter_riverpod` 3, `go_router`, `image_picker` (photos), `file_picker` 13 (other files; `FilePicker.pickFile()` is static), `url_launcher` (open files), `uuid` (storage file names), `flutter_web_plugins` (path URLs).
+- Packages: `supabase_flutter`, `flutter_riverpod` 3, `go_router`, `image_picker` (photos), `file_picker` 13 (other files; `FilePicker.pickFile()` is static), `url_launcher` (open files), `uuid` (storage file names), `flutter_web_plugins` (path URLs), `desktop_drop` 0.8 (drag files in), `shared_preferences` (theme choice), `web` (browser canvas for shrinking dropped photos).
 - Lints: `flutter_lints` (see `analysis_options.yaml`).
 - Platforms scaffolded: Android, iOS, web, Windows, macOS, Linux. Only web is targeted for now.
 - Planned hosting: Cloudflare Pages or Netlify (free), deployed by a GitHub Action. Not set up yet.
@@ -82,6 +88,7 @@ dart format .                                                # format code
 
 - Avoid packages that don't support web, and don't use `dart:io` for files.
 - **Build web with `--no-tree-shake-icons`.** On this Flutter version the icon tree shaker gets an empty `recorded_uses_js.json` and keeps only 3 glyphs, so release builds show blank icons. Debug runs are unaffected.
+- Keep job actions (Edit, Archive, Restore) as visible buttons on the Job screen, not in a ⋮ menu: Jonathan couldn't find the menu. `debugShowCheckedModeBanner` is off because the DEBUG ribbon covered the top-right corner.
 - Give every `FloatingActionButton` `heroTag: null`. The tab shell keeps visited tabs alive, so two buttons with the default hero tag throw "multiple heroes share the same tag" when a page opens. Widget tests that only visit one tab won't catch this.
 - `image_picker` also exports a `PickedFile` class; import it with `hide PickedFile` where our `PickedFile` is used.
 - In Riverpod 3, `Override` is imported from `package:flutter_riverpod/misc.dart`.
@@ -94,3 +101,4 @@ dart format .                                                # format code
 - The free plan also holds 1 GB of files in total. Photos are kept for good, so they're shrunk before uploading.
 - The Edge Function and SQL haven't been run against a live project from this machine (no Supabase CLI or Deno). Check them during setup.
 - The web icons in `web/icons/` are still Flutter's defaults.
+- Widget tests: drawing images (`toImage`) needs real time, so the sample job test steps with `tester.runAsync`. Settings is a lazy `ListView`, so use `scrollUntilVisible` for items further down. 10 May 2026 (the test "today") is a Sunday, so the calendar strip shows 4 to 17 May.

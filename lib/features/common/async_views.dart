@@ -122,22 +122,34 @@ class ReadableWidth extends StatelessWidget {
 
 /// A small heading above a group of list items.
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.text, {super.key, this.color});
+  const SectionHeader(this.text, {super.key, this.color, this.icon});
 
   final String text;
   final Color? color;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final shown = color ?? theme.colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-      child: Text(
-        text,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: color ?? theme.colorScheme.primary,
-          fontWeight: .bold,
-        ),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 18, color: shown),
+            const SizedBox(width: 8),
+          ],
+          Flexible(
+            child: Text(
+              text,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: shown,
+                fontWeight: .bold,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
