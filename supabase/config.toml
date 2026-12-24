@@ -6,3 +6,8 @@
 # signed-in user's token, so the gateway's token check is turned off. The
 # function rejects any call without the right secret.
 verify_jwt = false
+
+[functions.calendar-feed]
+# Calendar apps can't sign in, so the gateway's token check is off. The
+# function only answers to the secret token in the link.
+verify_jwt = false

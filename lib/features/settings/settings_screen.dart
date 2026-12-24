@@ -7,6 +7,7 @@ import '../../data/settings.dart';
 import '../common/async_views.dart';
 import '../common/errors.dart';
 import 'sample_job.dart';
+import 'settings_sections.dart';
 
 /// Light or dark mode, what the app is for, the sample job, and signing out.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -96,6 +97,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               style: theme.textTheme.bodySmall,
             ),
             const Divider(height: 40),
+            const RemindersSection(),
+            const Divider(height: 40),
+            const ToolsSection(),
+            const Divider(height: 40),
             Text('What belongs here', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             const _ScopeCard(),
@@ -143,8 +148,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-/// A plain statement of what the app is for, so it doesn't turn into a
-/// general chores list.
+/// A plain statement of what the app is for: maintenance, repairs and
+/// projects, but not everyday chores.
 class _ScopeCard extends StatelessWidget {
   const _ScopeCard();
 
@@ -159,14 +164,16 @@ class _ScopeCard extends StatelessWidget {
           crossAxisAlignment: .start,
           children: [
             const Text(
-              'Jobs that keep the house and everything in it working, safe '
-              'and in good condition. A good test: would skipping it lead to '
-              'damage, a repair bill, a safety risk or a voided warranty?',
+              'Maintenance that keeps the house working, safe and in good '
+              'condition, repairs when something breaks, and projects that '
+              'improve it. A good test for maintenance: would skipping it '
+              'lead to damage, a repair bill, a safety risk or a voided '
+              'warranty?',
             ),
             const SizedBox(height: 12),
             Text(
-              'Belongs: clean gutters, service the air conditioner, test '
-              'smoke alarms, clean the fridge coils, reseal the shower.',
+              'Belongs: clean gutters, test smoke alarms, fix a leaking tap, '
+              'rebuild the stairs, install ceiling fans.',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 4),

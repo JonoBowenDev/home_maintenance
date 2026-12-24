@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -10,6 +12,8 @@ import 'row_mapping.dart';
 
 /// The private storage bucket created by the database setup script.
 const attachmentsBucket = 'attachments';
+
+const _uuid = Uuid();
 
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(this._client);
@@ -39,59 +43,28 @@ class SupabaseCategoryRepository implements CategoryRepository {
 
   final SupabaseClient _client;
 
-  /// False once we've seen that the `icon` column doesn't exist yet, because
-  /// migration 2 hasn't been run. The app then keeps working, guessing icons
-  /// from names, until it is.
-  bool _hasIconColumn = true;
-
-  String get _columns => _hasIconColumn ? 'id, name, icon' : 'id, name';
-
-  /// Runs [query], retrying without the `icon` column if it's missing.
-  Future<T> _withIconFallback<T>(Future<T> Function() query) async {
-    try {
-      return await query();
-    } on PostgrestException catch (error) {
-      final missingColumn =
-          _hasIconColumn &&
-          (error.code == '42703' || error.message.contains('icon'));
-      if (!missingColumn) rethrow;
-      _hasIconColumn = false;
-      return query();
-    }
-  }
+  static const _columns = 'id, name, icon';
 
   @override
-  Future<List<Category>> fetchAll() => _withIconFallback(() async {
+  Future<List<Category>> fetchAll() async {
     final rows = await _client.from('categories').select(_columns);
     return rows.map(categoryFromRow).toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-  });
+  }
 
   @override
-  Future<Category> create(String name) => _withIconFallback(() async {
+  Future<Category> create(String name, {String? iconKey}) async {
     final row = await _client
         .from('categories')
-        .insert({'name': name.trim()})
+        .insert({'name': name.trim(), 'icon': ?iconKey})
         .select(_columns)
         .single();
     return categoryFromRow(row);
-  });
+  }
 
   @override
-  Future<void> setIcon(String id, String? iconKey) async {
-    try {
-      await _client.from('categories').update({'icon': iconKey}).eq('id', id);
-    } on PostgrestException catch (error) {
-      if (error.code == '42703' || error.message.contains('icon')) {
-        throw StateError(
-          'Saving icons needs the second database update. Run '
-          'supabase/migrations/20261224000000_category_icons_and_defaults.sql '
-          'in the Supabase SQL Editor (see docs/SETUP.md).',
-        );
-      }
-      rethrow;
-    }
-  }
+  Future<void> setIcon(String id, String? iconKey) =>
+      _client.from('categories').update({'icon': iconKey}).eq('id', id);
 
   @override
   Future<void> rename(String id, String name) =>
@@ -109,7 +82,8 @@ class SupabaseJobRepository implements JobRepository {
 
   static const _jobColumns =
       'id, name, category_id, notes, kind, repeat_every, repeat_unit, '
-      'due_date, finished_on, archived_at';
+      'season_months, due_date, finished_on, archived_at, priority, '
+      'work_type, asset_id';
 
   @override
   Future<List<Job>> fetchAll() async {
@@ -150,7 +124,7 @@ class SupabaseJobRepository implements JobRepository {
   Future<String> complete(
     Job job, {
     required LocalDate doneOn,
-    String notes = '',
+    CompletionDetails details = const CompletionDetails(),
   }) async {
     final outcome = planCompletion(job, doneOn);
     final result = await _client.rpc<dynamic>(
@@ -158,11 +132,13 @@ class SupabaseJobRepository implements JobRepository {
       params: {
         'p_job_id': job.id,
         'p_done_on': doneOn.toIso(),
-        'p_notes': notes.trim(),
+        'p_notes': details.notes.trim(),
         'p_next_due': switch (outcome) {
           RescheduleOutcome(:final nextDue) => nextDue.toIso(),
           FinishOutcome() => null,
         },
+        'p_contact_id': details.contactId,
+        'p_cost': details.cost,
       },
     );
     return result as String;
@@ -172,7 +148,7 @@ class SupabaseJobRepository implements JobRepository {
   Future<List<Completion>> fetchCompletions() async {
     final rows = await _client
         .from('completions')
-        .select('id, job_id, done_on, notes, created_at')
+        .select('id, job_id, done_on, notes, created_at, contact_id, cost')
         .order('done_on', ascending: false)
         .order('created_at', ascending: false);
     return rows.map(completionFromRow).toList();
@@ -183,32 +159,35 @@ class SupabaseAttachmentRepository implements AttachmentRepository {
   SupabaseAttachmentRepository(this._client);
 
   final SupabaseClient _client;
-  static const _uuid = Uuid();
+
+  static const _columns =
+      'id, job_id, asset_id, completion_id, storage_path, file_name, '
+      'content_type, size_bytes, created_at';
 
   @override
   Future<List<Attachment>> fetchAll() async {
     final rows = await _client
         .from('attachments')
-        .select(
-          'id, job_id, completion_id, storage_path, file_name, '
-          'content_type, size_bytes, created_at',
-        )
+        .select(_columns)
         .order('created_at');
     return rows.map(attachmentFromRow).toList();
   }
 
   @override
   Future<Attachment> upload({
-    required String jobId,
+    String? jobId,
     String? completionId,
+    String? assetId,
     required PickedFile file,
   }) async {
+    assert((jobId == null) != (assetId == null), 'Give a job or an appliance');
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw StateError('Not signed in');
 
     final contentType = file.contentType ?? contentTypeFromName(file.name);
     // Files are kept under the owner's folder, which the storage rules check.
-    final path = '$userId/$jobId/${_uuid.v4()}-${_safeFileName(file.name)}';
+    final folder = jobId ?? 'assets/$assetId';
+    final path = '$userId/$folder/${_uuid.v4()}-${_safeFileName(file.name)}';
 
     await _client.storage
         .from(attachmentsBucket)
@@ -222,16 +201,14 @@ class SupabaseAttachmentRepository implements AttachmentRepository {
         .from('attachments')
         .insert({
           'job_id': jobId,
+          'asset_id': assetId,
           'completion_id': completionId,
           'storage_path': path,
           'file_name': file.name,
           'content_type': contentType,
           'size_bytes': file.bytes.length,
         })
-        .select(
-          'id, job_id, completion_id, storage_path, file_name, '
-          'content_type, size_bytes, created_at',
-        )
+        .select(_columns)
         .single();
     return attachmentFromRow(row);
   }
@@ -241,6 +218,10 @@ class SupabaseAttachmentRepository implements AttachmentRepository {
       .from(attachmentsBucket)
       .createSignedUrl(storagePath, 60 * 60);
 
+  @override
+  Future<Uint8List> download(String storagePath) =>
+      _client.storage.from(attachmentsBucket).download(storagePath);
+
   /// Storage paths only allow some characters, so keep names simple.
   static String _safeFileName(String name) {
     final cleaned = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_');
@@ -249,4 +230,139 @@ class SupabaseAttachmentRepository implements AttachmentRepository {
         : cleaned;
     return trimmed.isEmpty ? 'file' : trimmed;
   }
+}
+
+class SupabaseAssetRepository implements AssetRepository {
+  SupabaseAssetRepository(this._client);
+
+  final SupabaseClient _client;
+
+  static const _columns =
+      'id, name, category_id, make, model, serial_number, purchased_on, '
+      'warranty_until, notes, archived_at';
+
+  @override
+  Future<List<Asset>> fetchAll() async {
+    final rows = await _client.from('assets').select(_columns).order('name');
+    return rows.map(assetFromRow).toList();
+  }
+
+  @override
+  Future<Asset> create(AssetDraft draft) async {
+    final row = await _client
+        .from('assets')
+        .insert(assetDraftToRow(draft))
+        .select(_columns)
+        .single();
+    return assetFromRow(row);
+  }
+
+  @override
+  Future<void> update(String id, AssetDraft draft) {
+    final row = assetDraftToRow(draft);
+    // A new warranty date gets a fresh warning email.
+    row['warranty_reminded_for'] = null;
+    return _client.from('assets').update(row).eq('id', id);
+  }
+
+  @override
+  Future<void> setArchived(String id, {required bool archived}) => _client
+      .from('assets')
+      .update({
+        'archived_at': archived
+            ? DateTime.now().toUtc().toIso8601String()
+            : null,
+      })
+      .eq('id', id);
+}
+
+class SupabaseContactRepository implements ContactRepository {
+  SupabaseContactRepository(this._client);
+
+  final SupabaseClient _client;
+
+  static const _columns = 'id, name, trade, phone, email, notes, archived_at';
+
+  @override
+  Future<List<Contact>> fetchAll() async {
+    final rows = await _client.from('contacts').select(_columns).order('name');
+    return rows.map(contactFromRow).toList();
+  }
+
+  @override
+  Future<Contact> create(ContactDraft draft) async {
+    final row = await _client
+        .from('contacts')
+        .insert(contactDraftToRow(draft))
+        .select(_columns)
+        .single();
+    return contactFromRow(row);
+  }
+
+  @override
+  Future<void> update(String id, ContactDraft draft) =>
+      _client.from('contacts').update(contactDraftToRow(draft)).eq('id', id);
+
+  @override
+  Future<void> setArchived(String id, {required bool archived}) => _client
+      .from('contacts')
+      .update({
+        'archived_at': archived
+            ? DateTime.now().toUtc().toIso8601String()
+            : null,
+      })
+      .eq('id', id);
+}
+
+class SupabaseUserSettingsRepository implements UserSettingsRepository {
+  SupabaseUserSettingsRepository(this._client, {required this.supabaseUrl});
+
+  final SupabaseClient _client;
+  final String supabaseUrl;
+
+  static const _columns = 'weekly_email, calendar_token';
+
+  static UserSettings _fromRow(Map<String, dynamic> row) => UserSettings(
+    weeklyEmail: row['weekly_email'] as bool,
+    calendarToken: row['calendar_token'] as String,
+  );
+
+  @override
+  Future<UserSettings> fetch() async {
+    final row = await _client
+        .from('user_settings')
+        .select(_columns)
+        .maybeSingle();
+    if (row != null) return _fromRow(row);
+    final created = await _client
+        .from('user_settings')
+        .insert(<String, dynamic>{})
+        .select(_columns)
+        .single();
+    return _fromRow(created);
+  }
+
+  @override
+  Future<void> setWeeklyEmail(bool on) async {
+    await fetch(); // Makes sure the row exists.
+    final userId = _client.auth.currentUser!.id;
+    await _client
+        .from('user_settings')
+        .update({'weekly_email': on})
+        .eq('owner_id', userId);
+  }
+
+  @override
+  Future<void> resetCalendarToken() async {
+    await fetch();
+    final userId = _client.auth.currentUser!.id;
+    await _client
+        .from('user_settings')
+        .update({'calendar_token': _uuid.v4()})
+        .eq('owner_id', userId);
+  }
+
+  @override
+  String calendarFeedUrl(String token) =>
+      '$supabaseUrl/functions/v1/calendar-feed?token=$token';
 }

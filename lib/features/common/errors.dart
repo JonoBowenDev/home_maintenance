@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// The newest database update. The app needs it to load.
+const latestMigration =
+    'supabase/migrations/20261225000000_priorities_records_and_feeds.sql';
+
 /// Turns an error into a sentence the person can act on.
 String friendlyError(Object error) {
   if (error is AuthException) {
@@ -14,6 +18,10 @@ String friendlyError(Object error) {
       '23505' => 'That name is already in use.',
       '23503' => 'It is still in use, so it can\'t be removed.',
       '42501' => 'You don\'t have permission to do that. Try signing in again.',
+      // A column, table or function the app expects isn't there yet.
+      '42703' || '42P01' || '42883' || 'PGRST202' || 'PGRST204' || 'PGRST205' =>
+        'The database needs an update. In Supabase, open the SQL Editor and '
+            'run $latestMigration (see docs/SETUP.md).',
       _ => error.message,
     };
   }

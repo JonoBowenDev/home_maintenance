@@ -44,6 +44,15 @@ Future<void> main() async {
         attachmentRepositoryProvider.overrideWithValue(
           SupabaseAttachmentRepository(client),
         ),
+        assetRepositoryProvider.overrideWithValue(
+          SupabaseAssetRepository(client),
+        ),
+        contactRepositoryProvider.overrideWithValue(
+          SupabaseContactRepository(client),
+        ),
+        userSettingsRepositoryProvider.overrideWithValue(
+          SupabaseUserSettingsRepository(client, supabaseUrl: _supabaseUrl),
+        ),
       ],
       child: const HomeMaintenanceApp(),
     ),

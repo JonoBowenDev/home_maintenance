@@ -36,12 +36,15 @@ class _MarkDoneSheet extends ConsumerStatefulWidget {
 class _MarkDoneSheetState extends ConsumerState<_MarkDoneSheet> {
   late LocalDate _doneOn = ref.read(todayProvider);
   final _notes = TextEditingController();
+  final _cost = TextEditingController();
+  String? _contactId;
   final List<PickedFile> _files = [];
   bool _saving = false;
 
   @override
   void dispose() {
     _notes.dispose();
+    _cost.dispose();
     super.dispose();
   }
 
@@ -80,13 +83,31 @@ class _MarkDoneSheetState extends ConsumerState<_MarkDoneSheet> {
 
   void _cancel() => Navigator.of(context).pop(false);
 
+  /// The cost typed in, or null if blank. Accepts "$1,250.50".
+  double? get _costValue {
+    final text = _cost.text.replaceAll(RegExp(r'[$,\s]'), '');
+    return text.isEmpty ? null : double.tryParse(text);
+  }
+
   Future<void> _save() async {
+    if (_cost.text.trim().isNotEmpty && _costValue == null) {
+      showMessage(context, 'Enter the cost as a number, such as 165.50.');
+      return;
+    }
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
       final completionId = await ref
           .read(jobRepositoryProvider)
-          .complete(widget.job, doneOn: _doneOn, notes: _notes.text);
+          .complete(
+            widget.job,
+            doneOn: _doneOn,
+            details: CompletionDetails(
+              notes: _notes.text,
+              contactId: _contactId,
+              cost: _costValue,
+            ),
+          );
       ref
         ..invalidate(jobsProvider)
         ..invalidate(completionsProvider);
@@ -134,6 +155,9 @@ class _MarkDoneSheetState extends ConsumerState<_MarkDoneSheet> {
   Widget build(BuildContext context) {
     final outcome = planCompletion(widget.job, _doneOn);
     final theme = Theme.of(context);
+    final contacts = (ref.watch(contactsProvider).value ?? const <Contact>[])
+        .where((c) => !c.isArchived)
+        .toList();
     return FileDropZone(
       label: 'Drop to add to this record',
       enabled: !_saving,
@@ -198,9 +222,60 @@ class _MarkDoneSheetState extends ConsumerState<_MarkDoneSheet> {
                 textCapitalization: .sentences,
                 decoration: const InputDecoration(
                   labelText: 'Notes (optional)',
-                  hintText: 'What was done, any parts used, and who did it.',
+                  hintText: 'What was done and any parts used.',
                 ),
               ),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: .start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: DropdownMenu<String?>(
+                      initialSelection: _contactId,
+                      enabled: !_saving,
+                      label: const Text('Who did it'),
+                      expandedInsets: .zero,
+                      enableSearch: false,
+                      requestFocusOnTap: false,
+                      onSelected: (id) => setState(() => _contactId = id),
+                      dropdownMenuEntries: [
+                        const DropdownMenuEntry(value: null, label: 'Me'),
+                        for (final c in contacts)
+                          DropdownMenuEntry(
+                            value: c.id,
+                            label: c.trade.isEmpty
+                                ? c.name
+                                : '${c.name} (${c.trade})',
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: _cost,
+                      enabled: !_saving,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Cost (optional)',
+                        prefixText: '\$ ',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (contacts.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Add tradespeople under Records to pick who did it.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
               const SizedBox(height: 16),
               Wrap(
                 spacing: 8,

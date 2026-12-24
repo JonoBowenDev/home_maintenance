@@ -9,6 +9,7 @@ import '../common/async_views.dart';
 import '../common/category_icons.dart';
 import '../common/errors.dart';
 import '../common/job_tile.dart';
+import '../common/layout.dart';
 import 'category_dialogs.dart';
 import 'icon_picker.dart';
 
@@ -53,6 +54,13 @@ class CategoryScreen extends ConsumerWidget {
         // Visible buttons rather than a hidden ⋮ menu.
         actions: [
           if (category != null) ...[
+            if (isWide(context))
+              IconButton(
+                tooltip: 'Add job here',
+                icon: const Icon(Icons.add),
+                onPressed: () =>
+                    context.push('/jobs/new?categoryId=$categoryId'),
+              ),
             IconButton(
               tooltip: 'Change icon',
               icon: const Icon(Icons.interests_outlined),
@@ -73,13 +81,17 @@ class CategoryScreen extends ConsumerWidget {
       ),
       floatingActionButton: category == null
           ? null
-          : FloatingActionButton.extended(
-              // Several tabs stay alive at once, so their buttons must not share
-              // the default hero tag.
-              heroTag: null,
-              onPressed: () => context.push('/jobs/new?categoryId=$categoryId'),
-              icon: const Icon(Icons.add),
-              label: const Text('Add job'),
+          : phoneFab(
+              context,
+              FloatingActionButton.extended(
+                // Several tabs stay alive at once, so their buttons must not
+                // share the default hero tag.
+                heroTag: null,
+                onPressed: () =>
+                    context.push('/jobs/new?categoryId=$categoryId'),
+                icon: const Icon(Icons.add),
+                label: const Text('Add job'),
+              ),
             ),
       body: AsyncValuesView(
         values: [categories, jobs],
@@ -132,8 +144,8 @@ class CategoryScreen extends ConsumerWidget {
           content: Text(
             '${category.name} still has ${jobs.length} '
             '${jobs.length == 1 ? 'job' : 'jobs'}, including finished and '
-            'archived ones. Move them to another category first by editing '
-            'each job.',
+            'archived ones. Move them first: open each job and tap its '
+            'category to pick another.',
           ),
           actions: [
             FilledButton(

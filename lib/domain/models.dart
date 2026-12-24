@@ -44,12 +44,40 @@ final class RepeatInterval {
       every == 1 ? 'Every ${unit.singular}' : 'Every $every ${unit.plural}';
 }
 
-/// When a job is due. A job is exactly one of the three kinds.
+/// How soon a job matters. Urgent jobs go to the top of the lists.
+enum Priority {
+  urgent('Urgent'),
+  soon('Soon'),
+  normal('Normal');
+
+  const Priority(this.label);
+
+  final String label;
+}
+
+/// What sort of work a job is. Separate from its category (a place), so
+/// projects can be found across every place.
+enum WorkType {
+  maintenance('Maintenance', 'Maintenance'),
+  repair('Repair', 'Repairs'),
+  project('Project', 'Projects');
+
+  const WorkType(this.label, this.plural);
+
+  final String label;
+  final String plural;
+}
+
+/// When a job is due. A job is exactly one of these kinds.
 sealed class Schedule {
   const Schedule();
 
   /// The date the job is next due, or null for a job with no date.
   LocalDate? get dueDate;
+
+  /// The same schedule moved to [due], such as when a job is pushed back.
+  /// A job with no date stays without one.
+  Schedule withDueDate(LocalDate due);
 }
 
 /// Repeats: next due one interval after the day it was last done.
@@ -61,6 +89,29 @@ final class RepeatingSchedule extends Schedule {
 
   @override
   LocalDate get dueDate => nextDue;
+
+  @override
+  Schedule withDueDate(LocalDate due) =>
+      RepeatingSchedule(interval: interval, nextDue: due);
+}
+
+/// Repeats in set months of the year, such as gutters every April and
+/// October. Due from the 1st of the month; overdue once the month is over.
+final class SeasonalSchedule extends Schedule {
+  SeasonalSchedule({required List<int> months, required this.nextDue})
+    : assert(months.isNotEmpty, 'A seasonal job needs at least one month'),
+      months = List.unmodifiable(months.toSet().toList()..sort());
+
+  /// 1 (January) to 12 (December), sorted, no repeats.
+  final List<int> months;
+  final LocalDate nextDue;
+
+  @override
+  LocalDate get dueDate => nextDue;
+
+  @override
+  Schedule withDueDate(LocalDate due) =>
+      SeasonalSchedule(months: months, nextDue: due);
 }
 
 /// Done once, by a date set by hand.
@@ -71,14 +122,20 @@ final class DatedSchedule extends Schedule {
 
   @override
   LocalDate get dueDate => due;
+
+  @override
+  Schedule withDueDate(LocalDate due) => DatedSchedule(due);
 }
 
-/// Done once, whenever. Never sends a reminder.
+/// Done once, whenever. Never sends a reminder of its own.
 final class SomedaySchedule extends Schedule {
   const SomedaySchedule();
 
   @override
   LocalDate? get dueDate => null;
+
+  @override
+  Schedule withDueDate(LocalDate due) => this;
 }
 
 /// The fields a person fills in when adding or editing a job.
@@ -88,12 +145,38 @@ final class JobDraft {
     required this.categoryId,
     required this.schedule,
     this.notes = '',
+    this.priority = Priority.normal,
+    this.workType = WorkType.maintenance,
+    this.assetId,
   });
 
   final String name;
   final String categoryId;
   final Schedule schedule;
   final String notes;
+  final Priority priority;
+  final WorkType workType;
+
+  /// The appliance the job is for, if any.
+  final String? assetId;
+
+  JobDraft copyWith({
+    String? name,
+    String? categoryId,
+    Schedule? schedule,
+    String? notes,
+    Priority? priority,
+    WorkType? workType,
+    String? Function()? assetId,
+  }) => JobDraft(
+    name: name ?? this.name,
+    categoryId: categoryId ?? this.categoryId,
+    schedule: schedule ?? this.schedule,
+    notes: notes ?? this.notes,
+    priority: priority ?? this.priority,
+    workType: workType ?? this.workType,
+    assetId: assetId == null ? this.assetId : assetId(),
+  );
 }
 
 final class Job {
@@ -103,6 +186,9 @@ final class Job {
     required this.categoryId,
     required this.schedule,
     this.notes = '',
+    this.priority = Priority.normal,
+    this.workType = WorkType.maintenance,
+    this.assetId,
     this.finishedOn,
     this.archivedAt,
   });
@@ -112,6 +198,9 @@ final class Job {
   final String categoryId;
   final Schedule schedule;
   final String notes;
+  final Priority priority;
+  final WorkType workType;
+  final String? assetId;
 
   /// Set when a one-off job is done. It then leaves the to-do lists.
   final LocalDate? finishedOn;
@@ -132,6 +221,23 @@ final class Job {
     categoryId: categoryId,
     schedule: schedule,
     notes: notes,
+    priority: priority,
+    workType: workType,
+    assetId: assetId,
+  );
+
+  /// This job with [draft]'s fields, keeping its id and status.
+  Job applying(JobDraft draft) => Job(
+    id: id,
+    name: draft.name.trim(),
+    categoryId: draft.categoryId,
+    schedule: draft.schedule,
+    notes: draft.notes,
+    priority: draft.priority,
+    workType: draft.workType,
+    assetId: draft.assetId,
+    finishedOn: finishedOn,
+    archivedAt: archivedAt,
   );
 }
 
@@ -143,6 +249,8 @@ final class Completion {
     required this.doneOn,
     required this.createdAt,
     this.notes = '',
+    this.contactId,
+    this.cost,
   });
 
   final String id;
@@ -150,23 +258,167 @@ final class Completion {
   final LocalDate doneOn;
   final DateTime createdAt;
   final String notes;
+
+  /// The tradesperson who did it, if any.
+  final String? contactId;
+
+  /// What it cost, in dollars, if recorded.
+  final double? cost;
 }
 
-/// A photo or file stored with a job, or with one completion of it.
+/// The extra details recorded when marking a job done.
+final class CompletionDetails {
+  const CompletionDetails({this.notes = '', this.contactId, this.cost});
+
+  final String notes;
+  final String? contactId;
+  final double? cost;
+}
+
+/// An appliance or fixture worth keeping details of: hot water system, air
+/// conditioner, dishwasher. Jobs can be linked to it.
+final class Asset {
+  const Asset({
+    required this.id,
+    required this.name,
+    this.categoryId,
+    this.make = '',
+    this.model = '',
+    this.serialNumber = '',
+    this.purchasedOn,
+    this.warrantyUntil,
+    this.notes = '',
+    this.archivedAt,
+  });
+
+  final String id;
+  final String name;
+  final String? categoryId;
+  final String make;
+  final String model;
+  final String serialNumber;
+  final LocalDate? purchasedOn;
+  final LocalDate? warrantyUntil;
+  final String notes;
+  final DateTime? archivedAt;
+
+  bool get isArchived => archivedAt != null;
+
+  AssetDraft toDraft() => AssetDraft(
+    name: name,
+    categoryId: categoryId,
+    make: make,
+    model: model,
+    serialNumber: serialNumber,
+    purchasedOn: purchasedOn,
+    warrantyUntil: warrantyUntil,
+    notes: notes,
+  );
+}
+
+final class AssetDraft {
+  const AssetDraft({
+    required this.name,
+    this.categoryId,
+    this.make = '',
+    this.model = '',
+    this.serialNumber = '',
+    this.purchasedOn,
+    this.warrantyUntil,
+    this.notes = '',
+  });
+
+  final String name;
+  final String? categoryId;
+  final String make;
+  final String model;
+  final String serialNumber;
+  final LocalDate? purchasedOn;
+  final LocalDate? warrantyUntil;
+  final String notes;
+}
+
+/// A tradesperson or business who works on the home.
+final class Contact {
+  const Contact({
+    required this.id,
+    required this.name,
+    this.trade = '',
+    this.phone = '',
+    this.email = '',
+    this.notes = '',
+    this.archivedAt,
+  });
+
+  final String id;
+  final String name;
+
+  /// What they do, such as "Plumber".
+  final String trade;
+  final String phone;
+  final String email;
+  final String notes;
+  final DateTime? archivedAt;
+
+  bool get isArchived => archivedAt != null;
+
+  ContactDraft toDraft() => ContactDraft(
+    name: name,
+    trade: trade,
+    phone: phone,
+    email: email,
+    notes: notes,
+  );
+}
+
+final class ContactDraft {
+  const ContactDraft({
+    required this.name,
+    this.trade = '',
+    this.phone = '',
+    this.email = '',
+    this.notes = '',
+  });
+
+  final String name;
+  final String trade;
+  final String phone;
+  final String email;
+  final String notes;
+}
+
+/// Settings kept on the server, because the reminder function reads them.
+final class UserSettings {
+  const UserSettings({required this.weeklyEmail, required this.calendarToken});
+
+  final bool weeklyEmail;
+
+  /// The secret part of the private calendar feed link.
+  final String calendarToken;
+}
+
+/// A photo or file stored with a job, one completion of it, or an
+/// appliance.
 final class Attachment {
   const Attachment({
     required this.id,
-    required this.jobId,
     required this.storagePath,
     required this.fileName,
     required this.createdAt,
+    this.jobId,
+    this.assetId,
     this.completionId,
     this.contentType,
     this.sizeBytes,
   });
 
   final String id;
-  final String jobId;
+
+  /// Set for a job's photos and files; null for an appliance's.
+  final String? jobId;
+
+  /// Set for an appliance's manuals and receipts.
+  final String? assetId;
 
   /// Null for a photo or file added while the job was still to do.
   final String? completionId;

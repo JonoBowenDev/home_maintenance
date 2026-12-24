@@ -78,13 +78,10 @@ class _CalendarStripState extends State<CalendarStrip> {
                 onPressed: () => setState(() => _page--),
               ),
               Expanded(
-                child: GestureDetector(
-                  onTap: _page == 0 ? null : () => setState(() => _page = 0),
-                  child: Text(
-                    title,
-                    textAlign: .center,
-                    style: theme.textTheme.titleSmall,
-                  ),
+                child: Text(
+                  title,
+                  textAlign: .center,
+                  style: theme.textTheme.titleSmall,
                 ),
               ),
               IconButton(
@@ -92,6 +89,12 @@ class _CalendarStripState extends State<CalendarStrip> {
                 icon: const Icon(Icons.chevron_right),
                 onPressed: () => setState(() => _page++),
               ),
+              // Back to this fortnight, when looking at another one.
+              if (_page != 0)
+                TextButton(
+                  onPressed: () => setState(() => _page = 0),
+                  child: const Text('Today'),
+                ),
             ],
           ),
           Row(
@@ -149,7 +152,11 @@ class _CalendarStripState extends State<CalendarStrip> {
                 alignment: .center,
                 decoration: BoxDecoration(
                   shape: .circle,
-                  color: isToday ? scheme.primary : null,
+                  color: isToday
+                      ? scheme.primary
+                      : isSelected
+                      ? scheme.secondaryContainer
+                      : null,
                   border: isSelected
                       ? Border.all(color: scheme.primary, width: 2)
                       : null,

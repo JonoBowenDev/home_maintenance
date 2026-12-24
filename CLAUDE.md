@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository. Keep it current: when 
 
 **Home Maintenance** is a Flutter web app for tracking the jobs a home needs, organised by category (usually a room), with reminders and a history of work done.
 
-Status: first iteration built (all six screens, sign-in, photos and files, reminder email function). Not yet hosted; Jonathan sets up Supabase and Resend by following `docs/SETUP.md`.
+Status: second iteration built (redesign plus priorities, seasonal jobs, records, search, PDF export, calendar feed and weekly email, 25 Dec 2026). Needs migration `20261225000000_priorities_records_and_feeds.sql` run and the functions redeployed. Not yet hosted; Jonathan sets up Supabase and Resend by following `docs/SETUP.md`.
 
 Repository: https://github.com/JonoBowenDev/home_maintenance (private, default branch `main`).
 
@@ -18,17 +18,19 @@ Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other ta
 
 ## Requirements & features
 
-- Three kinds of job: repeating, one-off with a due date, and one-off with no date.
+- Four kinds of job: repeating, seasonal (due in set months each year; `SeasonalSchedule`, `kind = 'seasonal'`), one-off with a due date, and one-off with no date. Each job also has a priority (urgent, soon, normal), a kind of work (maintenance, repair, project) and optionally an appliance.
 - Every job belongs to one category. Categories are created and named freely in the app, so never hard-code a list of them.
 - Every completion is kept for good, with its date, notes and photos, and shown as a timeline on the job. Never overwrite or delete history when a job repeats, is edited or is removed. Jobs are archived, never deleted.
 - A repeating job is next due one interval after the day it was **done**, never the day it was scheduled.
 - Reminders are one email at 8 am Brisbane time listing the jobs due that day, grouped by category with a link to each. An overdue job stays at the top of the list and isn't emailed again. Missed days catch up. No push or browser notifications. Jobs with no date never send one.
-- Photos and files can be attached to jobs that are to do and jobs that are done.
+- Photos and files can be attached to jobs that are to do, jobs that are done, and appliances.
+- Completions can record who did it (a tradesperson) and the cost (Jonathan decided on 25 Dec 2026).
 - Upcoming dates are shown as a list, with a small two-week calendar strip above it (Jonathan asked for it on 24 Dec 2026; tapping a day shows that day's jobs). Keep it small: don't grow it into a full calendar view.
-- Screens: Upcoming, Anytime, Categories, History, Job, Add/Edit job, Settings. "Anytime" is the screen for one-off jobs with no date (it was called "Someday"). The code and database still call that kind `someday` (`SomedaySchedule`, `kind = 'someday'`); the route is `/anytime`.
-- Scope: the app is for maintenance, not chores. Rule shown in Settings: would skipping it lead to damage, a repair bill, a safety risk or a voided warranty? (proposed as the official rule; see docs/PRODUCT.md).
+- Screens: Upcoming, Anytime, Categories, History, Records (appliances, tradespeople, export, starter jobs), Job, Add/Edit job, Search, Settings. "Anytime" is the screen for one-off jobs with no date (it was called "Someday"). The code and database still call that kind `someday` (`SomedaySchedule`, `kind = 'someday'`); the route is `/anytime`.
+- Scope: maintenance, repairs and projects, not chores (decided 25 Dec 2026). Rule shown in Settings: would skipping it lead to damage, a repair bill, a safety risk or a voided warranty, or does it fix or improve the house?
+- Categories are places plus "Systems & appliances". Repair or project is the kind of work, not a category.
 - Web app first. Design for phone size (iPhone Safari) and make it work on a computer too.
-- Not in the first version: sharing, native apps, cost on completions.
+- Not in the first version: sharing, native apps.
 
 ## Architecture
 
@@ -42,11 +44,19 @@ Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other ta
 - **Reminder emails:** Supabase Cron (`supabase/cron.sql`, 22:00 UTC) calls the `send-reminders` Edge Function (`supabase/functions/send-reminders/index.ts`), which sends one email per owner through Resend. It is authorised by an `x-cron-secret` header, with the gateway's JWT check off. `?dry_run=1` returns the emails without sending.
 - **Reminder tracking:** `jobs.last_reminded_for` records which due date each job was last emailed for. Each run sends jobs due today or earlier that haven't been emailed for that date, so a rerun never sends twice and a missed day catches up. Changing a job's due date (editing, or finishing a repeating job) clears it.
 - **Configuration:** `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` come from `--dart-define-from-file=env.json` (gitignored; copy `env.example.json`). Without them the app shows a "setup needed" screen.
-- **Settings:** `/settings`, opened from the gear on each main screen. Light, dark or device theme, saved in the browser with `shared_preferences` (`lib/data/settings.dart`); losing it only resets the choice. Also the "Add sample job" button and sign-out.
+- **Settings:** `/settings`, opened from the gear on each main screen. Light, dark or device theme, saved in the browser with `shared_preferences` (`lib/data/settings.dart`); losing it only resets the choice. Also the weekly email switch and calendar feed link (stored in the `user_settings` table, created on first read), tools (add common jobs, tidy job names), the "Add sample job" button and sign-out.
 - **Drag and drop:** `FileDropZone` (`desktop_drop`) on the Job screen and the Done panel. Dropped photos are shrunk in the browser with a canvas (`lib/services/image_shrink_web.dart`, picked by a conditional import so tests use a stub).
 - **Category icons:** `categoryIconOptions` in `lib/features/common/category_icons.dart` lists every icon with a stable key and the words that choose it (Renovation → construction, Bathroom → shower). `iconFor(category)` uses the picked icon (`categories.icon`, a key from that list) or else guesses from the name. It is a keyword list, not AI: Jonathan asked for AI, but that needs a paid service, so the picker (`lib/features/categories/icon_picker.dart`, opened from the category screen) covers names the list misses. Add words there for new rooms. Never rename a key: saved categories point at it.
-- **Default categories:** the second migration adds a trigger on `auth.users` that gives each new account Exterior, Interior, Garden and Renovation. Existing accounts are untouched. If the `icon` column is missing (migration 2 not run), `SupabaseCategoryRepository` falls back to selecting without it.
+- **Default categories:** a trigger on `auth.users` gives each new account Exterior, Interior, Garden, Renovation and Systems & appliances, and a `user_settings` row. Existing accounts are untouched.
+- **Database version:** the app needs every migration run. A missing column, table or function shows "The database needs an update" naming `latestMigration` in `lib/features/common/errors.dart`: bump that constant with each new migration.
 - **Sample job:** `lib/features/settings/sample_job.dart` adds "Service hot water system (sample)" with three completions, notes, three drawn PNG photos and a generated PDF (`lib/services/sample_files.dart`), through the normal repositories. Like all history it can only be archived, not deleted.
+- **Weekly email and warranties:** the same daily `send-reminders` run also warns once about warranties ending within 30 days (`assets.warranty_reminded_for`), lists urgent undated jobs under "Also urgent", and on Sundays sends the weekly email to owners with `user_settings.weekly_email` (tracked by `weekly_sent_for`; `&weekly=1` forces it for testing).
+- **Calendar feed:** the `calendar-feed` Edge Function (JWT check off) returns an ICS file for `?token=<user_settings.calendar_token>`. All-day events; a seasonal job spans its month. "Make new link" in Settings replaces the token.
+- **Quick actions:** ticking off or pushing back a job from a list (`lib/features/common/quick_actions.dart`) hides it at once (`pendingJobIdsProvider`) and saves only when the 5-second Undo message closes without Undo. That keeps "never delete history" true: an undone tick was never recorded.
+- **Layout:** `lib/features/common/layout.dart` has the breakpoints (720 wide: navigation rail, Add job at the top of the rail, Search and Settings at its bottom; 1200: two panes, a job opens beside the list via `selectedJobIdProvider`) and `mainAppBar`/`phoneFab`. On phones (< 600) a job row puts its due text in the subtitle instead of a trailing chip.
+- **Records:** `lib/features/records/` (appliances = `assets` table, tradespeople = `contacts` table, PDF export). Appliance files are stored under `<user id>/assets/<asset id>/...`; an attachment belongs to exactly one of a job or an asset.
+- **PDF export:** `lib/services/maintenance_record.dart` builds it with the `pdf` package (pure Dart, works on web); `lib/services/download.dart` saves it (browser Blob, or a stub that records the file in tests). The PDF's built-in fonts only cover Latin-1, so text goes through `_t`.
+- **Starter jobs:** `lib/domain/starter_jobs.dart`, about 25 south-east Queensland jobs, matched to categories by icon key or name.
 - **Folders:** `lib/data/` (repositories, providers, row mapping), `lib/domain/` (models, `LocalDate`, due-date rules), `lib/features/<name>/` (screens; shared widgets in `features/common/`), `lib/services/` (file picking).
 
 Rules for data:
@@ -60,7 +70,7 @@ Rules for data:
 - Flutter 3.50 (stable), Dart SDK `^3.14.3`
 - Material widgets come from the `material_ui` package: import `package:material_ui/material_ui.dart`, not `package:flutter/material.dart`.
 - Dart dot-shorthand syntax is in use (e.g. `.fromSeed(...)`, `mainAxisAlignment: .center`).
-- Packages: `supabase_flutter`, `flutter_riverpod` 3, `go_router`, `image_picker` (photos), `file_picker` 13 (other files; `FilePicker.pickFile()` is static), `url_launcher` (open files), `uuid` (storage file names), `flutter_web_plugins` (path URLs), `desktop_drop` 0.8 (drag files in), `shared_preferences` (theme choice), `web` (browser canvas for shrinking dropped photos).
+- Packages: `supabase_flutter`, `flutter_riverpod` 3, `go_router`, `image_picker` (photos), `file_picker` 13 (other files; `FilePicker.pickFile()` is static), `url_launcher` (open files), `uuid` (storage file names), `flutter_web_plugins` (path URLs), `desktop_drop` 0.8 (drag files in), `pdf` (build the exported maintenance record; pure Dart so it works on web), `shared_preferences` (theme choice), `web` (browser canvas for shrinking dropped photos).
 - Lints: `flutter_lints` (see `analysis_options.yaml`).
 - Platforms scaffolded: Android, iOS, web, Windows, macOS, Linux. Only web is targeted for now.
 - Planned hosting: Cloudflare Pages or Netlify (free), deployed by a GitHub Action. Not set up yet.
@@ -102,5 +112,9 @@ dart format .                                                # format code
 - Supabase's free plan pauses a project after about a week without enough database use, which would stop reminders. Its docs don't say whether scheduled jobs count as use. It emails a warning about a week before; opening the project in the dashboard or using the app counts as activity. Jonathan has chosen to stay on the free plan.
 - The free plan also holds 1 GB of files in total. Photos are kept for good, so they're shrunk before uploading.
 - The Edge Function and SQL haven't been run against a live project from this machine (no Supabase CLI or Deno). Check them during setup.
-- The web icons in `web/icons/` are still Flutter's defaults.
-- Widget tests: drawing images (`toImage`) needs real time, so the sample job test steps with `tester.runAsync`. Settings is a lazy `ListView`, so use `scrollUntilVisible` for items further down. 10 May 2026 (the test "today") is a Sunday, so the calendar strip shows 4 to 17 May.
+- The web icons (`web/favicon.png`, `web/icons/`, including `apple-touch-icon.png` for the iPhone Home Screen) are drawn by `tool/make_icons_test.dart`: a white house with a yellow tick on green. Rerun it with `flutter test tool/make_icons_test.dart` after changing the design.
+- A `SnackBar` with an action stays until tapped in this `material_ui` version unless it has `persist: false`.
+- In widget tests every glyph of the test font is a square as wide as the font size, so text is far wider than in a browser. Rows that look fine in Chrome can wrap or overflow in tests; check real layouts with screenshots.
+- Widget tests and snack bars: settle with `pumpAndSettle()` after showing one (a single long `pump` skips the slide-in, so its button can't be tapped), then `pump(undoWindow)` and `pumpAndSettle()` to let it close.
+- Python isn't installed on this machine. Use Dart (a script under `tool/`) or PowerShell for one-off scripts.
+- Widget tests: drawing images (`toImage`) needs real time, so the sample job test steps with `tester.runAsync`. Settings is a lazy `ListView`, so use `scrollUntilVisible` for items further down, with the `Scrollable` inside `find.byType(ListView).last` (a finder for a heading scrolls away and is disposed). 10 May 2026 (the test "today") is a Sunday, so the calendar strip shows 4 to 17 May.

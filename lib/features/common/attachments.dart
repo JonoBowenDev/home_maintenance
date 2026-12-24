@@ -134,12 +134,15 @@ class _FileChip extends ConsumerWidget {
 class AddAttachmentButtons extends ConsumerStatefulWidget {
   const AddAttachmentButtons({
     super.key,
-    required this.jobId,
+    this.jobId,
     this.completionId,
+    this.assetId,
     this.compact = false,
-  });
+  }) : assert((jobId == null) != (assetId == null));
 
-  final String jobId;
+  /// The job to attach to; or give [assetId] for an appliance instead.
+  final String? jobId;
+  final String? assetId;
 
   /// Shows one small menu button instead of two full buttons.
   final bool compact;
@@ -165,6 +168,7 @@ class _AddAttachmentButtonsState extends ConsumerState<AddAttachmentButtons> {
         ref,
         jobId: widget.jobId,
         completionId: widget.completionId,
+        assetId: widget.assetId,
         files: files,
       );
     } catch (error) {
@@ -237,8 +241,9 @@ class _AddAttachmentButtonsState extends ConsumerState<AddAttachmentButtons> {
 /// Uploads [files] one at a time, then refreshes the attachment list.
 Future<void> uploadAll(
   WidgetRef ref, {
-  required String jobId,
+  String? jobId,
   String? completionId,
+  String? assetId,
   required List<PickedFile> files,
 }) async {
   final repository = ref.read(attachmentRepositoryProvider);
@@ -247,6 +252,7 @@ Future<void> uploadAll(
       await repository.upload(
         jobId: jobId,
         completionId: completionId,
+        assetId: assetId,
         file: file,
       );
     }

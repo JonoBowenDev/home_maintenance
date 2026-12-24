@@ -19,6 +19,7 @@ void main() {
     expect(iconForCategory('Garage & shed'), Icons.garage);
     expect(iconForCategory('Roof and gutters'), Icons.roofing);
     expect(iconForCategory('Whole house'), Icons.home_repair_service);
+    expect(iconForCategory('Systems & appliances'), Icons.heat_pump);
     expect(iconForCategory('Solar panels'), Icons.solar_power);
     expect(iconForCategory('Pool'), Icons.pool);
     expect(iconForCategory('Air conditioning'), Icons.ac_unit);

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../domain/local_date.dart';
 import '../domain/models.dart';
 import '../services/picked_file.dart';
@@ -17,7 +19,7 @@ abstract interface class AuthRepository {
 
 abstract interface class CategoryRepository {
   Future<List<Category>> fetchAll();
-  Future<Category> create(String name);
+  Future<Category> create(String name, {String? iconKey});
   Future<void> rename(String id, String name);
 
   /// Saves the icon picked for a category. Null goes back to guessing it
@@ -39,7 +41,11 @@ abstract interface class JobRepository {
 
   /// Records that [job] was done on [doneOn] and updates it, in one step.
   /// Returns the new completion's id.
-  Future<String> complete(Job job, {required LocalDate doneOn, String notes});
+  Future<String> complete(
+    Job job, {
+    required LocalDate doneOn,
+    CompletionDetails details = const CompletionDetails(),
+  });
 
   /// Every completion of every job.
   Future<List<Completion>> fetchCompletions();
@@ -48,12 +54,47 @@ abstract interface class JobRepository {
 abstract interface class AttachmentRepository {
   Future<List<Attachment>> fetchAll();
 
+  /// Stores [file] with a job (and optionally one completion of it), or
+  /// with an appliance. Exactly one of [jobId] and [assetId] is given.
   Future<Attachment> upload({
-    required String jobId,
+    String? jobId,
     String? completionId,
+    String? assetId,
     required PickedFile file,
   });
 
   /// A short-lived link for viewing or downloading the file.
   Future<String> viewUrl(String storagePath);
+
+  /// The file's contents, such as for putting photos in the exported record.
+  Future<Uint8List> download(String storagePath);
+}
+
+/// Appliances. Archived, never deleted, since jobs can point at them.
+abstract interface class AssetRepository {
+  Future<List<Asset>> fetchAll();
+  Future<Asset> create(AssetDraft draft);
+  Future<void> update(String id, AssetDraft draft);
+  Future<void> setArchived(String id, {required bool archived});
+}
+
+/// Tradespeople. Archived, never deleted, since completions point at them.
+abstract interface class ContactRepository {
+  Future<List<Contact>> fetchAll();
+  Future<Contact> create(ContactDraft draft);
+  Future<void> update(String id, ContactDraft draft);
+  Future<void> setArchived(String id, {required bool archived});
+}
+
+/// Settings the reminder function needs, kept on the server.
+abstract interface class UserSettingsRepository {
+  /// The signed-in person's settings, created with defaults if missing.
+  Future<UserSettings> fetch();
+  Future<void> setWeeklyEmail(bool on);
+
+  /// Replaces the calendar feed link, so the old one stops working.
+  Future<void> resetCalendarToken();
+
+  /// The address of the private calendar feed for [token].
+  String calendarFeedUrl(String token);
 }

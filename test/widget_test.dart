@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:home_maintenance/app.dart';
 import 'package:home_maintenance/domain/local_date.dart';
 import 'package:home_maintenance/domain/models.dart';
+import 'package:home_maintenance/features/common/async_views.dart';
 import 'package:home_maintenance/features/upcoming/calendar_strip.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,9 +41,15 @@ void main() {
   ) async {
     await _pumpApp(tester);
 
-    expect(find.text('Overdue'), findsOneWidget);
+    expect(find.widgetWithText(SectionHeader, 'Overdue'), findsOneWidget);
     expect(find.text('Clean gutters'), findsOneWidget);
-    expect(find.text('Overdue by 70 days'), findsOneWidget);
+    // On a phone the due date is in the line under the name.
+    expect(find.textContaining('Overdue by 70 days'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Fix water tank overflow leak'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Mow lawn'), findsOneWidget);
     expect(find.text('Coming up'), findsOneWidget);
@@ -67,7 +74,8 @@ void main() {
 
     expect(find.text('Rebuild stairs'), findsOneWidget);
     expect(find.text('Add shower door handle'), findsOneWidget);
-    expect(find.text('Bathroom'), findsOneWidget);
+    // Most urgent first, each with its category.
+    expect(find.textContaining('Bathroom'), findsOneWidget);
     expect(find.text('Mow lawn'), findsNothing);
     // Said once at the top, not on every job.
     expect(
@@ -90,7 +98,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Next due Mon 10 May 2027'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).last, 'Used the ladder');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Notes (optional)'),
+      'Used the ladder',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Done'));
     await tester.pumpAndSettle();
 
@@ -107,6 +118,14 @@ void main() {
   ) async {
     final db = await _pumpApp(tester);
 
+    await tester.scrollUntilVisible(
+      find.text('Fix water tank overflow leak'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    // Bring it clear of the bottom navigation bar before tapping.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Fix water tank overflow leak'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Mark as done'));
@@ -140,6 +159,11 @@ void main() {
 
     await tester.tap(find.text('Repeats'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilledButton, 'Add job'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Add job'));
     await tester.pumpAndSettle();
 
@@ -203,7 +227,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Rebuild stairs'), findsOneWidget);
-    expect(find.text('Outside'), findsOneWidget);
+    expect(find.textContaining('Outside'), findsOneWidget);
   });
 
   testWidgets('archiving asks first, and Restore brings the job back', (
@@ -385,7 +409,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Add sample job'),
       200,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await tester.tap(find.text('Add sample job'));
     // Drawing the sample photos is real async work, outside fake time, so

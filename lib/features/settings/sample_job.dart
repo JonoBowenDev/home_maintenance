@@ -21,18 +21,42 @@ Future<String> addSampleJob(WidgetRef ref) async {
   final attachments = ref.read(attachmentRepositoryProvider);
   final today = ref.read(todayProvider);
 
-  // Use an outdoor category if there is one, otherwise make one.
+  // Use a systems category if there is one, then an outdoor one, otherwise
+  // make "Systems & appliances".
   final existing = await categories.fetchAll();
+  Category? matching(String pattern) => existing
+      .where((c) => RegExp(pattern, caseSensitive: false).hasMatch(c.name))
+      .firstOrNull;
   final category =
-      existing
-          .where(
-            (c) => RegExp(
-              r'exterior|outside|outdoor',
-              caseSensitive: false,
-            ).hasMatch(c.name),
-          )
-          .firstOrNull ??
-      await categories.create('Exterior');
+      matching(r'system|appliance') ??
+      matching(r'exterior|outside|outdoor') ??
+      await categories.create('Systems & appliances', iconKey: 'systems');
+
+  // A sample appliance with its warranty, and the plumber who did the work.
+  final asset = await ref
+      .read(assetRepositoryProvider)
+      .create(
+        AssetDraft(
+          name: 'Hot water system (sample)',
+          categoryId: category.id,
+          make: 'Sample Heaters',
+          model: 'EL315',
+          serialNumber: 'SH-0042-7781',
+          purchasedOn: today.addYears(-4),
+          warrantyUntil: today.addYears(1),
+          notes: '315 L electric storage tank. Tank warranty 5 years.',
+        ),
+      );
+  final plumber = await ref
+      .read(contactRepositoryProvider)
+      .create(
+        const ContactDraft(
+          name: 'Sample Plumbing Co. (sample)',
+          trade: 'Plumber',
+          phone: '0400 000 000',
+          notes: 'Made up for the sample job.',
+        ),
+      );
 
   const interval = RepeatInterval(1, RepeatUnit.year);
   final firstDone = today.addMonths(-30);
@@ -41,6 +65,7 @@ Future<String> addSampleJob(WidgetRef ref) async {
       name: sampleJobName,
       categoryId: category.id,
       schedule: RepeatingSchedule(interval: interval, nextDue: firstDone),
+      assetId: asset.id,
       notes:
           'Electric storage tank on the side of the house. Lift the relief '
           'valve lever yearly, and have the anode checked every few years.',
@@ -64,16 +89,23 @@ Future<String> addSampleJob(WidgetRef ref) async {
   await jobs.complete(
     job,
     doneOn: firstDone,
-    notes: 'Lifted the relief valve lever. Water ran clear and it reset fine.',
+    details: const CompletionDetails(
+      notes:
+          'Lifted the relief valve lever. Water ran clear and it reset fine.',
+    ),
   );
 
   final invoiceDay = today.addMonths(-18);
   final withInvoice = await jobs.complete(
     job,
     doneOn: invoiceDay,
-    notes:
-        'Plumber replaced the sacrificial anode, which was badly worn. '
-        'Invoice attached.',
+    details: CompletionDetails(
+      notes:
+          'Plumber replaced the sacrificial anode, which was badly worn. '
+          'Invoice attached.',
+      contactId: plumber.id,
+      cost: 210,
+    ),
   );
   await upload(
     PickedFile(
@@ -100,7 +132,10 @@ Future<String> addSampleJob(WidgetRef ref) async {
   final latest = await jobs.complete(
     job,
     doneOn: today.addMonths(-6),
-    notes: 'Flushed the tank. Only a little sediment. Before and after photos.',
+    details: const CompletionDetails(
+      notes:
+          'Flushed the tank. Only a little sediment. Before and after photos.',
+    ),
   );
   await upload(
     await drawSamplePhoto(

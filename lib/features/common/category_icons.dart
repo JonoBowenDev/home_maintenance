@@ -29,6 +29,15 @@ const categoryIconOptions = <CategoryIconOption>[
   CategoryIconOption('spa', Icons.hot_tub, 'Spa', [
     'spa', 'hottub', 'jacuzzi', 'sauna', //
   ]),
+  CategoryIconOption('systems', Icons.heat_pump, 'Systems & appliances', [
+    'systems',
+    'system',
+    'appliance',
+    'appliances',
+    'hotwater',
+    'services',
+    'utilities',
+  ]),
   CategoryIconOption('renovation', Icons.construction, 'Renovation', [
     'renovation',
     'renovations',
@@ -107,8 +116,6 @@ const categoryIconOptions = <CategoryIconOption>[
     'kitchen',
     'kitchens',
     'pantry',
-    'appliance',
-    'appliances',
     'fridge',
     'oven',
     'dishwasher',
@@ -329,7 +336,6 @@ const categoryIconOptions = <CategoryIconOption>[
   CategoryIconOption('whole_house', Icons.home_repair_service, 'Whole house', [
     'whole',
     'general',
-    'systems',
     'house',
     'home',
     'everything',

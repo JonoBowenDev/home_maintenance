@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
+import '../../domain/due_rules.dart';
 import '../../domain/local_date.dart';
 import '../../domain/models.dart';
 import '../categories/category_dialogs.dart';
@@ -18,13 +19,18 @@ class JobFormScreen extends ConsumerWidget {
     this.jobId,
     this.initialCategoryId,
     this.initialKind,
+    this.initialAssetId,
   });
 
   final String? jobId;
   final String? initialCategoryId;
 
-  /// 'repeating', 'dated' or 'someday', to preselect the kind of job.
+  /// 'repeating', 'seasonal', 'dated' or 'someday', to preselect the kind of
+  /// job.
   final String? initialKind;
+
+  /// An appliance to link the new job to.
+  final String? initialAssetId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,6 +57,7 @@ class JobFormScreen extends ConsumerWidget {
             original: job,
             initialCategoryId: initialCategoryId,
             initialKind: initialKind,
+            initialAssetId: initialAssetId,
           );
         },
       ),
@@ -58,14 +65,20 @@ class JobFormScreen extends ConsumerWidget {
   }
 }
 
-enum _Kind { repeating, dated, someday }
+enum _Kind { repeating, seasonal, dated, someday }
 
 class _JobForm extends ConsumerStatefulWidget {
-  const _JobForm({this.original, this.initialCategoryId, this.initialKind});
+  const _JobForm({
+    this.original,
+    this.initialCategoryId,
+    this.initialKind,
+    this.initialAssetId,
+  });
 
   final Job? original;
   final String? initialCategoryId;
   final String? initialKind;
+  final String? initialAssetId;
 
   @override
   ConsumerState<_JobForm> createState() => _JobFormState();
@@ -77,9 +90,13 @@ class _JobFormState extends ConsumerState<_JobForm> {
   late final TextEditingController _notes;
   late final TextEditingController _every;
   String? _categoryId;
+  String? _assetId;
   late _Kind _kind;
   RepeatUnit _unit = RepeatUnit.week;
   late LocalDate _dueDate;
+  Set<int> _months = {};
+  Priority _priority = Priority.normal;
+  WorkType _workType = WorkType.maintenance;
   bool _saving = false;
 
   @override
@@ -90,6 +107,9 @@ class _JobFormState extends ConsumerState<_JobForm> {
     _name = TextEditingController(text: job?.name ?? '');
     _notes = TextEditingController(text: job?.notes ?? '');
     _categoryId = job?.categoryId ?? widget.initialCategoryId;
+    _assetId = job?.assetId ?? widget.initialAssetId;
+    _priority = job?.priority ?? Priority.normal;
+    _workType = job?.workType ?? WorkType.maintenance;
     _dueDate = job?.dueDate ?? today;
     var every = 1;
     switch (job?.schedule) {
@@ -97,6 +117,9 @@ class _JobFormState extends ConsumerState<_JobForm> {
         _kind = _Kind.repeating;
         every = interval.every;
         _unit = interval.unit;
+      case SeasonalSchedule(:final months):
+        _kind = _Kind.seasonal;
+        _months = months.toSet();
       case DatedSchedule():
         _kind = _Kind.dated;
       case SomedaySchedule():
@@ -109,6 +132,8 @@ class _JobFormState extends ConsumerState<_JobForm> {
             _Kind.someday;
     }
     _every = TextEditingController(text: '$every');
+    // Rebuild to show or hide the "tidy capitals" suggestion.
+    _name.addListener(() => setState(() {}));
   }
 
   @override
@@ -139,14 +164,33 @@ class _JobFormState extends ConsumerState<_JobForm> {
     }
   }
 
-  Schedule _schedule() => switch (_kind) {
-    _Kind.repeating => RepeatingSchedule(
-      interval: RepeatInterval(int.parse(_every.text), _unit),
-      nextDue: _dueDate,
-    ),
-    _Kind.dated => DatedSchedule(_dueDate),
-    _Kind.someday => const SomedaySchedule(),
-  };
+  Schedule _schedule() {
+    final today = ref.read(todayProvider);
+    return switch (_kind) {
+      _Kind.repeating => RepeatingSchedule(
+        interval: RepeatInterval(int.parse(_every.text), _unit),
+        nextDue: _dueDate,
+      ),
+      _Kind.seasonal => _seasonal(today),
+      _Kind.dated => DatedSchedule(_dueDate),
+      _Kind.someday => const SomedaySchedule(),
+    };
+  }
+
+  /// Keeps an existing seasonal job's due date when its months still
+  /// include it; otherwise starts from the next chosen month.
+  SeasonalSchedule _seasonal(LocalDate today) {
+    final months = _months.toList()..sort();
+    final original = widget.original?.schedule;
+    if (original is SeasonalSchedule &&
+        months.contains(original.nextDue.month)) {
+      return SeasonalSchedule(months: months, nextDue: original.nextDue);
+    }
+    return SeasonalSchedule(
+      months: months,
+      nextDue: firstSeasonDue(months, today),
+    );
+  }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
@@ -155,11 +199,18 @@ class _JobFormState extends ConsumerState<_JobForm> {
       showMessage(context, 'Choose a category, or add a new one.');
       return;
     }
+    if (_kind == _Kind.seasonal && _months.isEmpty) {
+      showMessage(context, 'Choose at least one month.');
+      return;
+    }
     final draft = JobDraft(
       name: _name.text,
       categoryId: categoryId,
       schedule: _schedule(),
       notes: _notes.text,
+      priority: _priority,
+      workType: _workType,
+      assetId: _assetId,
     );
     setState(() => _saving = true);
     try {
@@ -185,12 +236,17 @@ class _JobFormState extends ConsumerState<_JobForm> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final categories = ref.watch(categoriesProvider).value ?? const [];
+    final assets = (ref.watch(assetsProvider).value ?? const <Asset>[])
+        .where((a) => !a.isArchived || a.id == _assetId)
+        .toList();
     // A category deleted elsewhere can't stay selected.
     final selectedCategory = categories.any((c) => c.id == _categoryId)
         ? _categoryId
         : null;
     final finishedOneOff = widget.original?.isFinished ?? false;
+    final tidied = toSentenceCase(_name.text);
 
     return Form(
       key: _formKey,
@@ -206,13 +262,21 @@ class _JobFormState extends ConsumerState<_JobForm> {
               decoration: const InputDecoration(
                 labelText: 'Job',
                 hintText: 'For example, Clean gutters',
-                helperText:
-                    'Upkeep that protects the home, not everyday chores.',
+                helperText: 'Maintenance, a repair or a project.',
               ),
               validator: (value) => (value == null || value.trim().isEmpty)
                   ? 'Give the job a name'
                   : null,
             ),
+            if (tidied != null)
+              Align(
+                alignment: .centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => _name.text = tidied,
+                  icon: const Icon(Icons.spellcheck, size: 18),
+                  label: Text('Use "$tidied"'),
+                ),
+              ),
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: .start,
@@ -245,10 +309,39 @@ class _JobFormState extends ConsumerState<_JobForm> {
               ],
             ),
             const SizedBox(height: 24),
-            Text(
-              'When is it due?',
-              style: Theme.of(context).textTheme.titleSmall,
+            Text('Kind of work', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SegmentedButton<WorkType>(
+              showSelectedIcon: false,
+              segments: [
+                for (final type in WorkType.values)
+                  ButtonSegment(value: type, label: Text(type.label)),
+              ],
+              selected: {_workType},
+              onSelectionChanged: (s) => setState(() => _workType = s.single),
             ),
+            const SizedBox(height: 16),
+            Text('Priority', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SegmentedButton<Priority>(
+              showSelectedIcon: false,
+              segments: [
+                for (final p in Priority.values)
+                  ButtonSegment(value: p, label: Text(p.label)),
+              ],
+              selected: {_priority},
+              onSelectionChanged: (s) => setState(() => _priority = s.single),
+            ),
+            if (_priority == Priority.urgent)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Urgent jobs go to the top of Upcoming, even with no date.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            const SizedBox(height: 24),
+            Text('When is it due?', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             if (finishedOneOff)
               const Text(
@@ -256,22 +349,12 @@ class _JobFormState extends ConsumerState<_JobForm> {
               )
             else ...[
               SegmentedButton<_Kind>(
+                showSelectedIcon: false,
                 segments: const [
-                  ButtonSegment(
-                    value: _Kind.repeating,
-                    icon: Icon(Icons.repeat),
-                    label: Text('Repeats'),
-                  ),
-                  ButtonSegment(
-                    value: _Kind.dated,
-                    icon: Icon(Icons.event_outlined),
-                    label: Text('Once'),
-                  ),
-                  ButtonSegment(
-                    value: _Kind.someday,
-                    icon: Icon(Icons.inbox_outlined),
-                    label: Text('Anytime'),
-                  ),
+                  ButtonSegment(value: _Kind.repeating, label: Text('Repeats')),
+                  ButtonSegment(value: _Kind.seasonal, label: Text('Seasonal')),
+                  ButtonSegment(value: _Kind.dated, label: Text('Once')),
+                  ButtonSegment(value: _Kind.someday, label: Text('Anytime')),
                 ],
                 selected: {_kind},
                 onSelectionChanged: (selected) =>
@@ -323,10 +406,35 @@ class _JobFormState extends ConsumerState<_JobForm> {
                 const SizedBox(height: 8),
                 Text(
                   'Counted from the day it\'s done, not the day it was due.',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: theme.textTheme.bodySmall,
                 ),
               ],
-              if (_kind != _Kind.someday)
+              if (_kind == _Kind.seasonal) ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var m = 1; m <= 12; m++)
+                      FilterChip(
+                        label: Text(shortMonthNames[m - 1]),
+                        selected: _months.contains(m),
+                        onSelected: (on) => setState(
+                          () => on ? _months.add(m) : _months.remove(m),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _months.isEmpty
+                      ? 'Pick the months it should be done in, such as '
+                            'October before storm season.'
+                      : 'Due from the 1st of ${describeMonths(_months.toList()..sort())}, '
+                            'with a reminder that day.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+              if (_kind == _Kind.repeating || _kind == _Kind.dated)
                 ListTile(
                   contentPadding: .zero,
                   leading: const Icon(Icons.event_outlined),
@@ -341,9 +449,26 @@ class _JobFormState extends ConsumerState<_JobForm> {
                 ),
               if (_kind == _Kind.someday)
                 Text(
-                  'No due date and no reminder. It waits on the Anytime list.',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  'No due date. It waits on the Anytime list.',
+                  style: theme.textTheme.bodySmall,
                 ),
+            ],
+            if (assets.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              DropdownMenu<String?>(
+                key: ValueKey('asset-$_assetId'),
+                initialSelection: _assetId,
+                label: const Text('Appliance (optional)'),
+                expandedInsets: .zero,
+                enableSearch: false,
+                requestFocusOnTap: false,
+                onSelected: (id) => setState(() => _assetId = id),
+                dropdownMenuEntries: [
+                  const DropdownMenuEntry(value: null, label: 'None'),
+                  for (final a in assets)
+                    DropdownMenuEntry(value: a.id, label: a.name),
+                ],
+              ),
             ],
             const SizedBox(height: 24),
             TextFormField(

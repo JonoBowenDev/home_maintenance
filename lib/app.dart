@@ -8,12 +8,47 @@ import 'router.dart';
 
 const _seedColor = Color(0xFF2E7D5B);
 
-ThemeData _theme(Brightness brightness) => ThemeData(
-  colorScheme: .fromSeed(seedColor: _seedColor, brightness: brightness),
-  inputDecorationTheme: const InputDecorationTheme(
-    border: OutlineInputBorder(),
-  ),
-);
+/// The app's look. Light mode uses near-white surfaces and darker secondary
+/// text than the default, which read as cream with faint grey text.
+ThemeData _theme(Brightness brightness) {
+  final base = ColorScheme.fromSeed(
+    seedColor: _seedColor,
+    brightness: brightness,
+  );
+  final scheme = brightness == .light
+      ? base.copyWith(
+          surface: const Color(0xFFFBFCFB),
+          surfaceContainerLowest: const Color(0xFFFFFFFF),
+          surfaceContainerLow: const Color(0xFFF5F8F6),
+          surfaceContainer: const Color(0xFFEFF3F0),
+          surfaceContainerHigh: const Color(0xFFE9EEEA),
+          surfaceContainerHighest: const Color(0xFFE3E8E4),
+          onSurfaceVariant: const Color(0xFF3A4440),
+        )
+      : base;
+  return ThemeData(
+    colorScheme: scheme,
+    scaffoldBackgroundColor: scheme.surface,
+    inputDecorationTheme: const InputDecorationTheme(
+      border: OutlineInputBorder(),
+    ),
+    cardTheme: CardThemeData(
+      elevation: 0,
+      color: scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: scheme.surface,
+      scrolledUnderElevation: 1,
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: scheme.surfaceContainerLow,
+    ),
+  );
+}
 
 class HomeMaintenanceApp extends ConsumerStatefulWidget {
   const HomeMaintenanceApp({super.key});

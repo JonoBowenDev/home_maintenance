@@ -12,7 +12,12 @@ import 'features/jobs/job_form_screen.dart';
 import 'features/jobs/job_screen.dart';
 import 'features/shell/home_shell.dart';
 import 'features/anytime/anytime_screen.dart';
+import 'features/records/appliances.dart';
+import 'features/records/records_screen.dart';
+import 'features/records/tradespeople.dart';
+import 'features/search/search_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/starter/starter_jobs_screen.dart';
 import 'features/upcoming/upcoming_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -99,12 +104,82 @@ GoRouter createRouter(AuthRepository auth) {
               ),
             ],
           ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/records',
+                builder: (context, state) => const RecordsScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'appliances',
+                    builder: (context, state) => const AppliancesScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'new',
+                        builder: (context, state) =>
+                            const ApplianceFormScreen(),
+                      ),
+                      GoRoute(
+                        path: ':assetId',
+                        builder: (context, state) => ApplianceScreen(
+                          assetId: state.pathParameters['assetId']!,
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: 'edit',
+                            builder: (context, state) => ApplianceFormScreen(
+                              assetId: state.pathParameters['assetId'],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'tradespeople',
+                    builder: (context, state) => const TradespeopleScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'new',
+                        builder: (context, state) =>
+                            const TradespersonFormScreen(),
+                      ),
+                      GoRoute(
+                        path: ':contactId',
+                        builder: (context, state) => TradespersonScreen(
+                          contactId: state.pathParameters['contactId']!,
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: 'edit',
+                            builder: (context, state) => TradespersonFormScreen(
+                              contactId: state.pathParameters['contactId'],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
         ],
       ),
       GoRoute(
         path: '/settings',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/search',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SearchScreen(),
+      ),
+      GoRoute(
+        path: '/starter-jobs',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const StarterJobsScreen(),
       ),
       // Job screens cover the whole window, above the navigation bar.
       GoRoute(
@@ -113,6 +188,7 @@ GoRouter createRouter(AuthRepository auth) {
         builder: (context, state) => JobFormScreen(
           initialCategoryId: state.uri.queryParameters['categoryId'],
           initialKind: state.uri.queryParameters['kind'],
+          initialAssetId: state.uri.queryParameters['assetId'],
         ),
       ),
       GoRoute(

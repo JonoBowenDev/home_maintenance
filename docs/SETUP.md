@@ -2,7 +2,7 @@
 
 Everything here uses free plans. Don't add a payment card to either service; nothing below needs one. Dashboard menus change from time to time, so a label may read slightly differently from what's written here.
 
-You'll need about 30 minutes. Steps 1 to 4 get the app running on your computer. Steps 5 to 8 turn on the daily reminder email.
+You'll need about 30 minutes. Steps 1 to 4 get the app running on your computer. Steps 5 to 8 turn on the daily reminder email. Step 9 turns on the calendar feed.
 
 ## 1. Create a Supabase project
 
@@ -15,7 +15,8 @@ You'll need about 30 minutes. Steps 1 to 4 get the app running on your computer.
 1. In the project, open **SQL Editor** and start a new query.
 2. Paste the whole of [`supabase/migrations/20261223000000_initial_schema.sql`](../supabase/migrations/20261223000000_initial_schema.sql) and click **Run**.
 3. It should say "Success. No rows returned". This creates the tables, the privacy rules and the private `attachments` storage bucket.
-4. Start another new query, paste the whole of [`supabase/migrations/20261224000000_category_icons_and_defaults.sql`](../supabase/migrations/20261224000000_category_icons_and_defaults.sql) and click **Run**. It lets each category keep the icon you pick for it, and gives any account created from now on four starting categories: Exterior, Interior, Garden and Renovation. It doesn't change categories you already have. If you set up before this file existed, run it now: until you do, the app still works but can't save icon choices.
+4. Start another new query, paste the whole of [`supabase/migrations/20261224000000_category_icons_and_defaults.sql`](../supabase/migrations/20261224000000_category_icons_and_defaults.sql) and click **Run**. It lets each category keep the icon you pick for it, and gives any account created from now on four starting categories: Exterior, Interior, Garden and Renovation. It doesn't change categories you already have. If you set up before this file existed, run it now, before the next one.
+5. Start another new query, paste the whole of [`supabase/migrations/20261225000000_priorities_records_and_feeds.sql`](../supabase/migrations/20261225000000_priorities_records_and_feeds.sql) and click **Run**. It adds priorities, kinds of work (maintenance, repair, project), seasonal jobs, appliances and warranties, tradespeople, costs on completions, the weekly email setting and the calendar feed. It changes no existing data. **The app needs it**: until it is run, screens show "The database needs an update" with the file's name.
 
 ## 3. Create your account, then switch off sign-ups
 
@@ -87,3 +88,21 @@ If that works, run it again without `?dry_run=1` to send a real email. Running i
 - **Pausing.** Supabase's free plan pauses a project after about a week with little activity, and a paused project sends no reminders. Using the app most weeks should keep it awake. Supabase emails a warning first, and opening the project dashboard counts as activity.
 - **Storage.** The free plan holds 1 GB of files. The app shrinks photos to about 1600 pixels before uploading, which is usually a few hundred KB each.
 - **Hosting.** Publishing the app to the web, so it works on your iPhone, is the next step and isn't set up yet.
+
+## 9. Turn on the calendar feed (optional)
+
+This lets your phone's calendar show jobs that are due. It is read-only: changes are still made in the app.
+
+1. In Supabase, open **Edge Functions → Deploy a new function → Via Editor**.
+2. Name it exactly `calendar-feed`.
+3. Replace the sample code with the whole of [`supabase/functions/calendar-feed/index.ts`](../supabase/functions/calendar-feed/index.ts) and click **Deploy**.
+4. Turn **off** **Verify JWT** for this function too. Calendar apps can't sign in; instead the link holds a long random code that only you know.
+5. In the app, open **Settings → Reminders and calendar**, tap **Copy link**, and add it to your calendar. On an iPhone: **Settings → Calendar → Calendar Accounts → Add Account → Other → Add Subscribed Calendar**, then paste the link.
+
+If the link is ever shared by mistake, tap **Make new link** in Settings. The old one stops working at once.
+
+## Updating after a new version
+
+When a new file appears in `supabase/migrations/`, run it in the SQL Editor as in step 2. When a function's `index.ts` changes, open the function in **Edge Functions**, paste the new code over the old and click **Deploy**. Its secrets and the daily schedule stay as they are.
+
+The weekly summary email (turned on in Settings) is sent by the same daily run, on Sunday mornings, so it needs no extra schedule.

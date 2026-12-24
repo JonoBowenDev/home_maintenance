@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../domain/due_rules.dart';
+import '../../domain/local_date.dart';
 import '../../domain/models.dart';
 import '../common/async_views.dart';
 import '../common/attachments.dart';
@@ -15,10 +16,16 @@ import 'mark_done_sheet.dart';
 
 /// One job: its details, a Mark as done button, photos and files, and its
 /// timeline.
+///
+/// Full screen on a phone. On a wide screen it can also sit in a panel
+/// beside a list, with [onClose] instead of a back button.
 class JobScreen extends ConsumerWidget {
-  const JobScreen({super.key, required this.jobId});
+  const JobScreen({super.key, required this.jobId, this.onClose});
 
   final String jobId;
+
+  /// Set when shown in the side panel: closes it.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,16 +33,27 @@ class JobScreen extends ConsumerWidget {
     final categories = ref.watch(categoriesProvider);
     final completions = ref.watch(completionsProvider);
     final attachments = ref.watch(attachmentsProvider);
+    final assets = ref.watch(assetsProvider);
+    final contacts = ref.watch(contactsProvider);
     final today = ref.watch(todayProvider);
 
     final job = jobs.value?.where((j) => j.id == jobId).firstOrNull;
+    final close = onClose;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(job?.name ?? 'Job'),
-        leading: BackButton(
-          onPressed: () => context.canPop() ? context.pop() : context.go('/'),
-        ),
+        automaticallyImplyLeading: false,
+        leading: close != null
+            ? IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close),
+                onPressed: close,
+              )
+            : BackButton(
+                onPressed: () =>
+                    context.canPop() ? context.pop() : context.go('/'),
+              ),
       ),
       body: AsyncValuesView(
         values: [jobs, categories, completions, attachments],
@@ -51,9 +69,19 @@ class JobScreen extends ConsumerWidget {
           final category = categories.value!
               .where((c) => c.id == job.categoryId)
               .firstOrNull;
+          final asset = assets.value
+              ?.where((a) => a.id == job.assetId)
+              .firstOrNull;
+          final contactsById = {
+            for (final c in contacts.value ?? const <Contact>[]) c.id: c,
+          };
           final history = completions.value!
               .where((c) => c.jobId == job.id)
               .toList();
+          final spent = history.fold<double>(
+            0,
+            (sum, c) => sum + (c.cost ?? 0),
+          );
           final jobFiles = attachments.value!
               .where((a) => a.jobId == job.id && a.completionId == null)
               .toList();
@@ -90,14 +118,42 @@ class JobScreen extends ConsumerWidget {
                           onMove: (target) => _move(context, ref, job, target),
                         ),
                       Chip(
-                        avatar: Icon(
-                          job.schedule is RepeatingSchedule
-                              ? Icons.repeat
-                              : Icons.event_outlined,
-                          size: 18,
-                        ),
+                        avatar: Icon(switch (job.schedule) {
+                          RepeatingSchedule() => Icons.repeat,
+                          SeasonalSchedule() => Icons.wb_sunny_outlined,
+                          _ => Icons.event_outlined,
+                        }, size: 18),
                         label: Text(describeSchedule(job.schedule)),
                       ),
+                      if (job.priority != Priority.normal && job.isActive)
+                        Chip(
+                          avatar: Icon(
+                            Icons.flag,
+                            size: 18,
+                            color: job.priority == Priority.urgent
+                                ? theme.colorScheme.error
+                                : theme.colorScheme.tertiary,
+                          ),
+                          label: Text(job.priority.label),
+                        ),
+                      if (job.workType != WorkType.maintenance)
+                        Chip(
+                          avatar: Icon(
+                            job.workType == WorkType.repair
+                                ? Icons.build_outlined
+                                : Icons.construction_outlined,
+                            size: 18,
+                          ),
+                          label: Text(job.workType.label),
+                        ),
+                      if (asset != null)
+                        ActionChip(
+                          avatar: const Icon(Icons.heat_pump, size: 18),
+                          label: Text(asset.name),
+                          tooltip: 'Open appliance',
+                          onPressed: () =>
+                              context.push('/records/appliances/${asset.id}'),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -112,15 +168,18 @@ class JobScreen extends ConsumerWidget {
                       crossAxisAlignment: .center,
                       children: [
                         Text(
-                          describeDue(due, today),
+                          describeJobDue(job, today)!,
                           style: theme.textTheme.titleMedium?.copyWith(
-                            color: due < today ? theme.colorScheme.error : null,
+                            color: isOverdue(job, today)
+                                ? theme.colorScheme.error
+                                : null,
                           ),
                         ),
-                        Text(
-                          formatShortDate(due),
-                          style: theme.textTheme.bodyMedium,
-                        ),
+                        if (job.schedule is! SeasonalSchedule)
+                          Text(
+                            formatShortDate(due),
+                            style: theme.textTheme.bodyMedium,
+                          ),
                       ],
                     )
                   else if (due == null)
@@ -150,6 +209,13 @@ class JobScreen extends ConsumerWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      if (job.isActive && due != null)
+                        _PushBackButton(
+                          onPicked: (newDue) =>
+                              _pushBack(context, ref, job, newDue),
+                          job: job,
+                          today: today,
+                        ),
                       OutlinedButton.icon(
                         onPressed: () => context.push('/jobs/${job.id}/edit'),
                         icon: const Icon(Icons.edit_outlined),
@@ -178,7 +244,26 @@ class JobScreen extends ConsumerWidget {
                       ),
                     ),
                   const Divider(height: 32),
-                  Text('History', style: theme.textTheme.titleSmall),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'History',
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      if (history.isNotEmpty)
+                        Text(
+                          [
+                            history.length == 1
+                                ? 'Done once'
+                                : 'Done ${history.length} times',
+                            if (spent > 0) '${formatMoney(spent)} spent',
+                          ].join(' · '),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
                   if (history.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
@@ -187,6 +272,7 @@ class JobScreen extends ConsumerWidget {
                   for (final completion in history)
                     _TimelineEntry(
                       completion: completion,
+                      contact: contactsById[completion.contactId],
                       attachments: attachments.value!
                           .where((a) => a.completionId == completion.id)
                           .toList(),
@@ -209,20 +295,33 @@ class JobScreen extends ConsumerWidget {
     if (target.id == job.categoryId) return;
     try {
       // Only the category changes: the due date and history stay as they are.
-      final draft = job.toDraft();
+      await ref
+          .read(jobRepositoryProvider)
+          .update(job, job.toDraft().copyWith(categoryId: target.id));
+      ref.invalidate(jobsProvider);
+      if (context.mounted) showMessage(context, 'Moved to ${target.name}.');
+    } catch (error) {
+      if (context.mounted) showErrorSnackBar(context, error);
+    }
+  }
+
+  Future<void> _pushBack(
+    BuildContext context,
+    WidgetRef ref,
+    Job job,
+    LocalDate newDue,
+  ) async {
+    try {
       await ref
           .read(jobRepositoryProvider)
           .update(
             job,
-            JobDraft(
-              name: draft.name,
-              categoryId: target.id,
-              schedule: draft.schedule,
-              notes: draft.notes,
-            ),
+            job.toDraft().copyWith(schedule: job.schedule.withDueDate(newDue)),
           );
       ref.invalidate(jobsProvider);
-      if (context.mounted) showMessage(context, 'Moved to ${target.name}.');
+      if (context.mounted) {
+        showMessage(context, 'Pushed back to ${formatShortDate(newDue)}.');
+      }
     } catch (error) {
       if (context.mounted) showErrorSnackBar(context, error);
     }
@@ -273,6 +372,56 @@ class JobScreen extends ConsumerWidget {
     } catch (error) {
       if (context.mounted) showErrorSnackBar(context, error);
     }
+  }
+}
+
+/// "Push back": move the due date later without marking the job done.
+class _PushBackButton extends StatelessWidget {
+  const _PushBackButton({
+    required this.job,
+    required this.today,
+    required this.onPicked,
+  });
+
+  final Job job;
+  final LocalDate today;
+  final ValueChanged<LocalDate> onPicked;
+
+  Future<void> _pickDate(BuildContext context) async {
+    final due = job.dueDate!;
+    final from = due < today ? today : due;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: from.addDays(7).toDateTime(),
+      firstDate: today.toDateTime(),
+      lastDate: DateTime(2100),
+      helpText: 'Push back to',
+    );
+    if (picked != null) onPicked(LocalDate.fromDateTime(picked));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MenuAnchor(
+      menuChildren: [
+        for (final snooze in Snooze.values)
+          MenuItemButton(
+            onPressed: () => onPicked(snoozedDue(job, snooze, today)!),
+            child: Text(snooze.label),
+          ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.event_outlined),
+          onPressed: () => _pickDate(context),
+          child: const Text('Pick a date'),
+        ),
+      ],
+      builder: (context, controller, _) => OutlinedButton.icon(
+        onPressed: () =>
+            controller.isOpen ? controller.close() : controller.open(),
+        icon: const Icon(Icons.snooze),
+        label: const Text('Push back'),
+      ),
+    );
   }
 }
 
@@ -358,14 +507,25 @@ class _Banner extends StatelessWidget {
 }
 
 class _TimelineEntry extends StatelessWidget {
-  const _TimelineEntry({required this.completion, required this.attachments});
+  const _TimelineEntry({
+    required this.completion,
+    required this.attachments,
+    this.contact,
+  });
 
   final Completion completion;
   final List<Attachment> attachments;
+  final Contact? contact;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final contact = this.contact;
+    final cost = completion.cost;
+    final details = [
+      if (contact != null) 'By ${contact.name}',
+      if (cost != null) formatMoney(cost),
+    ];
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Row(
@@ -387,6 +547,13 @@ class _TimelineEntry extends StatelessWidget {
                   formatShortDate(completion.doneOn),
                   style: theme.textTheme.titleSmall,
                 ),
+                if (details.isNotEmpty)
+                  Text(
+                    details.join(' · '),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 if (completion.notes.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(completion.notes),
