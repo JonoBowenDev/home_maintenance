@@ -15,6 +15,7 @@ You'll need about 30 minutes. Steps 1 to 4 get the app running on your computer.
 1. In the project, open **SQL Editor** and start a new query.
 2. Paste the whole of [`supabase/migrations/20261223000000_initial_schema.sql`](../supabase/migrations/20261223000000_initial_schema.sql) and click **Run**.
 3. It should say "Success. No rows returned". This creates the tables, the privacy rules and the private `attachments` storage bucket.
+4. Start another new query, paste the whole of [`supabase/migrations/20261224000000_category_icons_and_defaults.sql`](../supabase/migrations/20261224000000_category_icons_and_defaults.sql) and click **Run**. It lets each category keep the icon you pick for it, and gives any account created from now on four starting categories: Exterior, Interior, Garden and Renovation. It doesn't change categories you already have. If you set up before this file existed, run it now: until you do, the app still works but can't save icon choices.
 
 ## 3. Create your account, then switch off sign-ups
 

@@ -4,8 +4,11 @@ import '../domain/models.dart';
 /// Converts between database rows and the app's models.
 typedef Row = Map<String, dynamic>;
 
-Category categoryFromRow(Row row) =>
-    Category(id: row['id'] as String, name: row['name'] as String);
+Category categoryFromRow(Row row) => Category(
+  id: row['id'] as String,
+  name: row['name'] as String,
+  iconKey: row['icon'] as String?,
+);
 
 LocalDate? _date(Object? value) =>
     value == null ? null : LocalDate.parse(value as String);

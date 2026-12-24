@@ -86,7 +86,19 @@ class _FakeCategoryRepository implements CategoryRepository {
   @override
   Future<void> rename(String id, String name) async {
     final i = _db.categories.indexWhere((c) => c.id == id);
-    _db.categories[i] = Category(id: id, name: name.trim());
+    final old = _db.categories[i];
+    _db.categories[i] = Category(
+      id: id,
+      name: name.trim(),
+      iconKey: old.iconKey,
+    );
+  }
+
+  @override
+  Future<void> setIcon(String id, String? iconKey) async {
+    final i = _db.categories.indexWhere((c) => c.id == id);
+    final old = _db.categories[i];
+    _db.categories[i] = Category(id: id, name: old.name, iconKey: iconKey);
   }
 
   @override

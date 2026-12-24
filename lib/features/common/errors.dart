@@ -18,6 +18,7 @@ String friendlyError(Object error) {
     };
   }
   if (error is StorageException) return 'Upload failed: ${error.message}';
+  if (error is StateError) return error.message;
   final text = error.toString();
   if (text.contains('ClientException') || text.contains('Failed to fetch')) {
     return 'Couldn\'t reach the server. Check your connection and try again.';

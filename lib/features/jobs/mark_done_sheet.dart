@@ -198,7 +198,7 @@ class _MarkDoneSheetState extends ConsumerState<_MarkDoneSheet> {
                 textCapitalization: .sentences,
                 decoration: const InputDecoration(
                   labelText: 'Notes (optional)',
-                  hintText: 'What was done, parts used, who did it',
+                  hintText: 'What was done, any parts used, and who did it.',
                 ),
               ),
               const SizedBox(height: 16),

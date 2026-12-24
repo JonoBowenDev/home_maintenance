@@ -10,6 +10,7 @@ import '../common/category_icons.dart';
 import '../common/errors.dart';
 import '../common/job_tile.dart';
 import 'category_dialogs.dart';
+import 'icon_picker.dart';
 
 /// All the jobs in one category: to do, finished and archived.
 class CategoryScreen extends ConsumerWidget {
@@ -35,24 +36,39 @@ class CategoryScreen extends ConsumerWidget {
         title: Row(
           children: [
             if (category != null) ...[
-              CategoryAvatar(category.name, radius: 16),
+              // Tap the icon to choose a different one.
+              Tooltip(
+                message: 'Change icon',
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => changeCategoryIcon(context, ref, category),
+                  child: CategoryAvatar(category, radius: 16),
+                ),
+              ),
               const SizedBox(width: 12),
             ],
             Flexible(child: Text(category?.name ?? 'Category')),
           ],
         ),
+        // Visible buttons rather than a hidden ⋮ menu.
         actions: [
-          if (category != null)
-            PopupMenuButton<_Action>(
-              onSelected: (action) => switch (action) {
-                _Action.rename => _rename(context, ref, category),
-                _Action.delete => _delete(context, ref, category, inCategory),
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: _Action.rename, child: Text('Rename')),
-                PopupMenuItem(value: _Action.delete, child: Text('Delete')),
-              ],
+          if (category != null) ...[
+            IconButton(
+              tooltip: 'Change icon',
+              icon: const Icon(Icons.interests_outlined),
+              onPressed: () => changeCategoryIcon(context, ref, category),
             ),
+            IconButton(
+              tooltip: 'Rename category',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _rename(context, ref, category),
+            ),
+            IconButton(
+              tooltip: 'Delete category',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _delete(context, ref, category, inCategory),
+            ),
+          ],
         ],
       ),
       floatingActionButton: category == null
@@ -155,8 +171,6 @@ class CategoryScreen extends ConsumerWidget {
     }
   }
 }
-
-enum _Action { rename, delete }
 
 class _JobSections extends StatelessWidget {
   const _JobSections({required this.jobs, required this.today});

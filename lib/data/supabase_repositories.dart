@@ -39,22 +39,58 @@ class SupabaseCategoryRepository implements CategoryRepository {
 
   final SupabaseClient _client;
 
-  @override
-  Future<List<Category>> fetchAll() async {
-    final rows = await _client.from('categories').select('id, name');
-    final categories = rows.map(categoryFromRow).toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    return categories;
+  /// False once we've seen that the `icon` column doesn't exist yet, because
+  /// migration 2 hasn't been run. The app then keeps working, guessing icons
+  /// from names, until it is.
+  bool _hasIconColumn = true;
+
+  String get _columns => _hasIconColumn ? 'id, name, icon' : 'id, name';
+
+  /// Runs [query], retrying without the `icon` column if it's missing.
+  Future<T> _withIconFallback<T>(Future<T> Function() query) async {
+    try {
+      return await query();
+    } on PostgrestException catch (error) {
+      final missingColumn =
+          _hasIconColumn &&
+          (error.code == '42703' || error.message.contains('icon'));
+      if (!missingColumn) rethrow;
+      _hasIconColumn = false;
+      return query();
+    }
   }
 
   @override
-  Future<Category> create(String name) async {
+  Future<List<Category>> fetchAll() => _withIconFallback(() async {
+    final rows = await _client.from('categories').select(_columns);
+    return rows.map(categoryFromRow).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  });
+
+  @override
+  Future<Category> create(String name) => _withIconFallback(() async {
     final row = await _client
         .from('categories')
         .insert({'name': name.trim()})
-        .select('id, name')
+        .select(_columns)
         .single();
     return categoryFromRow(row);
+  });
+
+  @override
+  Future<void> setIcon(String id, String? iconKey) async {
+    try {
+      await _client.from('categories').update({'icon': iconKey}).eq('id', id);
+    } on PostgrestException catch (error) {
+      if (error.code == '42703' || error.message.contains('icon')) {
+        throw StateError(
+          'Saving icons needs the second database update. Run '
+          'supabase/migrations/20261224000000_category_icons_and_defaults.sql '
+          'in the Supabase SQL Editor (see docs/SETUP.md).',
+        );
+      }
+      rethrow;
+    }
   }
 
   @override

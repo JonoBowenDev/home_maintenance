@@ -35,8 +35,10 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 
 - Every job belongs to one category. Categories are the main way jobs are organised.
 - New categories can be added at any time and named anything. There is no fixed list, in the code or the database.
-- Categories are usually rooms, such as Bathroom. Jobs that aren't in one room can go in one called "Outside".
-- Categories can be renamed. One that still has jobs (finished and archived ones included, since history is kept) can't be removed until they are moved.
+- Categories are usually places, such as Bathroom or Exterior.
+- A new account starts with four categories: Exterior, Interior, Garden and Renovation. They can be renamed or removed like any other (added by a database trigger when the account is created).
+- Each category has an icon. It is guessed from words in the name (Renovation gets a hard hat and tools, Bathroom a shower), and can be changed by picking from a list. "Automatic" goes back to the guess. The guess uses a built-in word list, not AI: AI would need a paid service.
+- Categories can be renamed. A job can be moved to another category by tapping its category on the Job screen. A category that still has jobs (finished and archived ones included, since history is kept) can't be removed until they are moved.
 - A new category can be created while adding a job, without leaving the form.
 
 ### Finishing a job
@@ -73,11 +75,11 @@ A job can change kind. Giving "Rebuild stairs" a date makes it a dated job.
 2. **Anytime** (was "Someday"): one-off jobs with no date. A line at the top says so once, instead of labelling every job.
 3. **Categories**: pick a category to see all its jobs, or add a new one.
 4. **History**: everything that has been done, newest first.
-5. **Job**: details, photos and files, its own timeline, and a "Done" button.
+5. **Job**: details, a full-width "Mark as done" button under the due date, Edit and Archive, photos and files, and its own timeline. Tapping the category chip moves the job to another category.
 6. **Add or edit job**: name, category, and kind of job. Name and category are enough to save.
 7. **Settings** (gear icon): light, dark or device theme; what belongs in the app; add a sample job; sign out.
 
-On a computer, photos and files can be dragged from a folder onto a job or onto the Done panel. Each category shows an icon picked from its name.
+On a computer, photos and files can be dragged from a folder onto a job or onto the Done panel. Each category shows an icon guessed from its name, which can be changed on the category's screen.
 
 ## Not in the first version
 

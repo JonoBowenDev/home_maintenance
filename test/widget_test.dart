@@ -86,7 +86,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Not done yet.'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FloatingActionButton, 'Done'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Mark as done'));
     await tester.pumpAndSettle();
     expect(find.text('Next due Mon 10 May 2027'), findsOneWidget);
 
@@ -109,7 +109,7 @@ void main() {
 
     await tester.tap(find.text('Fix water tank overflow leak'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FloatingActionButton, 'Done'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Mark as done'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Done'));
     await tester.pumpAndSettle();
@@ -163,9 +163,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bathroom'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.byTooltip('Delete category'));
     await tester.pumpAndSettle();
 
     expect(find.text('Can\'t delete yet'), findsOneWidget);
@@ -246,22 +244,92 @@ void main() {
 
     await tester.tap(find.text('Mow lawn'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FloatingActionButton, 'Done'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Mark as done'));
     await tester.pumpAndSettle();
-    expect(find.text('Mark as done'), findsOneWidget);
+    expect(find.byTooltip('Close'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
     await tester.pumpAndSettle();
-    expect(find.text('Mark as done'), findsNothing);
+    expect(find.byTooltip('Close'), findsNothing);
     expect(db.completions, isEmpty);
 
     // The close button in the corner does the same.
-    await tester.tap(find.widgetWithText(FloatingActionButton, 'Done'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Mark as done'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    expect(find.text('Mark as done'), findsNothing);
+    expect(find.byTooltip('Close'), findsNothing);
     expect(db.completions, isEmpty);
+  });
+
+  testWidgets('Mark as done sits with the job\'s details, not in a corner', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text('Mow lawn'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FloatingActionButton), findsNothing);
+    final done = tester.getTopLeft(
+      find.widgetWithText(FilledButton, 'Mark as done'),
+    );
+    final edit = tester.getTopLeft(find.widgetWithText(OutlinedButton, 'Edit'));
+    final files = tester.getTopLeft(find.text('Photos and files'));
+    expect(done.dy < edit.dy, isTrue); // Above the other actions.
+    expect(done.dy < files.dy, isTrue); // Above the photos and history.
+  });
+
+  testWidgets('a job can be moved to another category from its chip', (
+    tester,
+  ) async {
+    final db = await _pumpApp(tester);
+    await tester.tap(find.text('Mow lawn'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Move to another category'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bathroom').last);
+    await tester.pumpAndSettle();
+
+    final mow = db.jobs.singleWhere((j) => j.name == 'Mow lawn');
+    expect(mow.categoryId, 'bathroom');
+    expect(find.text('Moved to Bathroom.'), findsOneWidget);
+    // Moving doesn't touch the due date or add history.
+    expect(mow.dueDate, _today);
+    expect(db.completions, isEmpty);
+  });
+
+  testWidgets('a category\'s icon can be picked, and set back to automatic', (
+    tester,
+  ) async {
+    final db = await _pumpApp(tester);
+    await tester.tap(find.text('Categories').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bathroom'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.interests_outlined));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'pool');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.pool));
+    await tester.pumpAndSettle();
+
+    expect(
+      db.categories.singleWhere((c) => c.id == 'bathroom').iconKey,
+      'pool',
+    );
+    expect(find.byIcon(Icons.pool), findsOneWidget);
+
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.interests_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Automatic'));
+    await tester.pumpAndSettle();
+    expect(
+      db.categories.singleWhere((c) => c.id == 'bathroom').iconKey,
+      isNull,
+    );
+    expect(find.byIcon(Icons.shower), findsOneWidget);
   });
 
   testWidgets('tapping a day on the calendar shows only that day\'s jobs', (

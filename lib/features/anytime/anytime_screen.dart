@@ -71,10 +71,7 @@ class AnytimeScreen extends ConsumerWidget {
                     ),
                   for (final category in categories.value!)
                     if (anytime.any((j) => j.categoryId == category.id)) ...[
-                      SectionHeader(
-                        category.name,
-                        icon: iconForCategory(category.name),
-                      ),
+                      SectionHeader(category.name, icon: iconFor(category)),
                       for (final job in anytime.where(
                         (j) => j.categoryId == category.id,
                       ))

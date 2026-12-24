@@ -44,7 +44,8 @@ Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other ta
 - **Configuration:** `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` come from `--dart-define-from-file=env.json` (gitignored; copy `env.example.json`). Without them the app shows a "setup needed" screen.
 - **Settings:** `/settings`, opened from the gear on each main screen. Light, dark or device theme, saved in the browser with `shared_preferences` (`lib/data/settings.dart`); losing it only resets the choice. Also the "Add sample job" button and sign-out.
 - **Drag and drop:** `FileDropZone` (`desktop_drop`) on the Job screen and the Done panel. Dropped photos are shrunk in the browser with a canvas (`lib/services/image_shrink_web.dart`, picked by a conditional import so tests use a stub).
-- **Category icons:** `iconForCategory` in `lib/features/common/category_icons.dart` matches words in the name (Bathroom → shower). It is a keyword list, not AI: instant, offline and free. Add words there for new rooms.
+- **Category icons:** `categoryIconOptions` in `lib/features/common/category_icons.dart` lists every icon with a stable key and the words that choose it (Renovation → construction, Bathroom → shower). `iconFor(category)` uses the picked icon (`categories.icon`, a key from that list) or else guesses from the name. It is a keyword list, not AI: Jonathan asked for AI, but that needs a paid service, so the picker (`lib/features/categories/icon_picker.dart`, opened from the category screen) covers names the list misses. Add words there for new rooms. Never rename a key: saved categories point at it.
+- **Default categories:** the second migration adds a trigger on `auth.users` that gives each new account Exterior, Interior, Garden and Renovation. Existing accounts are untouched. If the `icon` column is missing (migration 2 not run), `SupabaseCategoryRepository` falls back to selecting without it.
 - **Sample job:** `lib/features/settings/sample_job.dart` adds "Service hot water system (sample)" with three completions, notes, three drawn PNG photos and a generated PDF (`lib/services/sample_files.dart`), through the normal repositories. Like all history it can only be archived, not deleted.
 - **Folders:** `lib/data/` (repositories, providers, row mapping), `lib/domain/` (models, `LocalDate`, due-date rules), `lib/features/<name>/` (screens; shared widgets in `features/common/`), `lib/services/` (file picking).
 
@@ -83,12 +84,13 @@ dart format .                                                # format code
 - Widget tests use the in-memory fakes in `test/support/fakes.dart` (seeded with the sample jobs from `docs/PRODUCT.md`) at iPhone size. Keep the fakes following the same rules as the database.
 - Run `dart format .`, `flutter analyze` and `flutter test` before finishing a change.
 - This is Jonathan's first app with Claude Code: explain steps plainly, and say why when adding a package.
+- Use sentence case for all text: titles, buttons, labels and menu items ("Photos and files", "Mark as done"). That is Material Design's rule, which this app follows. Hints that are full sentences end with a full stop.
 
 ## Notes & gotchas
 
 - Avoid packages that don't support web, and don't use `dart:io` for files.
 - **Build web with `--no-tree-shake-icons`.** On this Flutter version the icon tree shaker gets an empty `recorded_uses_js.json` and keeps only 3 glyphs, so release builds show blank icons. Debug runs are unaffected.
-- Keep job actions (Edit, Archive, Restore) as visible buttons on the Job screen, not in a ⋮ menu: Jonathan couldn't find the menu. `debugShowCheckedModeBanner` is off because the DEBUG ribbon covered the top-right corner.
+- Keep actions as visible buttons, not in a ⋮ menu: Jonathan couldn't find the menu. On the Job screen "Mark as done" is a full-width button under the due date (it was a floating button in the bottom-right corner, too far away on a computer), then Edit and Archive. The category chip opens a menu to move the job. The category screen has Change icon, Rename and Delete buttons. `debugShowCheckedModeBanner` is off because the DEBUG ribbon covered the top-right corner.
 - Give every `FloatingActionButton` `heroTag: null`. The tab shell keeps visited tabs alive, so two buttons with the default hero tag throw "multiple heroes share the same tag" when a page opens. Widget tests that only visit one tab won't catch this.
 - `image_picker` also exports a `PickedFile` class; import it with `hide PickedFile` where our `PickedFile` is used.
 - In Riverpod 3, `Override` is imported from `package:flutter_riverpod/misc.dart`.

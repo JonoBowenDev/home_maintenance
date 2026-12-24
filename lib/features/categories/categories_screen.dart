@@ -59,7 +59,7 @@ class CategoriesScreen extends ConsumerWidget {
                             )
                             .length;
                         return ListTile(
-                          leading: CategoryAvatar(category.name),
+                          leading: CategoryAvatar(category),
                           title: Text(category.name),
                           subtitle: Text(
                             count == 1 ? '1 job to do' : '$count jobs to do',

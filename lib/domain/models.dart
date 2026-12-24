@@ -1,11 +1,15 @@
 import 'local_date.dart';
 
-/// A free-form group of jobs, usually a room ("Bathroom") or "Outside".
+/// A free-form group of jobs, usually a place ("Bathroom", "Exterior").
 final class Category {
-  const Category({required this.id, required this.name});
+  const Category({required this.id, required this.name, this.iconKey});
 
   final String id;
   final String name;
+
+  /// The icon picked for it, as a key from the app's icon list. Null means
+  /// the icon is guessed from the name.
+  final String? iconKey;
 }
 
 enum RepeatUnit {

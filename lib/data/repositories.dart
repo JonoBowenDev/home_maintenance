@@ -20,6 +20,10 @@ abstract interface class CategoryRepository {
   Future<Category> create(String name);
   Future<void> rename(String id, String name);
 
+  /// Saves the icon picked for a category. Null goes back to guessing it
+  /// from the name.
+  Future<void> setIcon(String id, String? iconKey);
+
   /// Fails if any job, archived ones included, is in the category.
   Future<void> delete(String id);
 }

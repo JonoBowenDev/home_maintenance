@@ -13,7 +13,8 @@ import '../common/file_drop_zone.dart';
 import '../common/job_tile.dart';
 import 'mark_done_sheet.dart';
 
-/// One job: its details, photos and files, a Done button and its timeline.
+/// One job: its details, a Mark as done button, photos and files, and its
+/// timeline.
 class JobScreen extends ConsumerWidget {
   const JobScreen({super.key, required this.jobId});
 
@@ -36,16 +37,6 @@ class JobScreen extends ConsumerWidget {
           onPressed: () => context.canPop() ? context.pop() : context.go('/'),
         ),
       ),
-      floatingActionButton: job != null && job.isActive
-          ? FloatingActionButton.extended(
-              // Several tabs stay alive at once, so their buttons must not share
-              // the default hero tag.
-              heroTag: null,
-              onPressed: () => showMarkDoneSheet(context, job),
-              icon: const Icon(Icons.check),
-              label: const Text('Done'),
-            )
-          : null,
       body: AsyncValuesView(
         values: [jobs, categories, completions, attachments],
         onRetry: () => reloadAll(ref),
@@ -57,10 +48,9 @@ class JobScreen extends ConsumerWidget {
             );
           }
           final theme = Theme.of(context);
-          final categoryName = categories.value!
+          final category = categories.value!
               .where((c) => c.id == job.categoryId)
-              .firstOrNull
-              ?.name;
+              .firstOrNull;
           final history = completions.value!
               .where((c) => c.jobId == job.id)
               .toList();
@@ -75,7 +65,7 @@ class JobScreen extends ConsumerWidget {
             onFiles: (files) => uploadAll(ref, jobId: job.id, files: files),
             child: ReadableWidth(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   if (job.isArchived)
                     _Banner(
@@ -93,10 +83,11 @@ class JobScreen extends ConsumerWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      if (categoryName != null)
-                        Chip(
-                          avatar: Icon(iconForCategory(categoryName), size: 18),
-                          label: Text(categoryName),
+                      if (category != null)
+                        _CategoryChip(
+                          category: category,
+                          categories: categories.value!,
+                          onMove: (target) => _move(context, ref, job, target),
                         ),
                       Chip(
                         avatar: Icon(
@@ -139,7 +130,22 @@ class JobScreen extends ConsumerWidget {
                     Text(job.notes),
                   ],
                   const SizedBox(height: 16),
-                  // Kept right by the job's details, where they're easy to find.
+                  // The main action, full width right under when the job is
+                  // due: easy to see, and easy to reach with a thumb.
+                  if (job.isActive) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        onPressed: () => showMarkDoneSheet(context, job),
+                        icon: const Icon(Icons.check),
+                        label: const Text('Mark as done'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -194,6 +200,34 @@ class JobScreen extends ConsumerWidget {
     );
   }
 
+  Future<void> _move(
+    BuildContext context,
+    WidgetRef ref,
+    Job job,
+    Category target,
+  ) async {
+    if (target.id == job.categoryId) return;
+    try {
+      // Only the category changes: the due date and history stay as they are.
+      final draft = job.toDraft();
+      await ref
+          .read(jobRepositoryProvider)
+          .update(
+            job,
+            JobDraft(
+              name: draft.name,
+              categoryId: target.id,
+              schedule: draft.schedule,
+              notes: draft.notes,
+            ),
+          );
+      ref.invalidate(jobsProvider);
+      if (context.mounted) showMessage(context, 'Moved to ${target.name}.');
+    } catch (error) {
+      if (context.mounted) showErrorSnackBar(context, error);
+    }
+  }
+
   Future<void> _toggleArchived(
     BuildContext context,
     WidgetRef ref,
@@ -239,6 +273,51 @@ class JobScreen extends ConsumerWidget {
     } catch (error) {
       if (context.mounted) showErrorSnackBar(context, error);
     }
+  }
+}
+
+/// The job's category. Tap it to move the job to a different one.
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({
+    required this.category,
+    required this.categories,
+    required this.onMove,
+  });
+
+  final Category category;
+  final List<Category> categories;
+  final ValueChanged<Category> onMove;
+
+  @override
+  Widget build(BuildContext context) {
+    return MenuAnchor(
+      menuChildren: [
+        for (final option in categories)
+          MenuItemButton(
+            leadingIcon: Icon(iconFor(option)),
+            trailingIcon: option.id == category.id
+                ? const Icon(Icons.check)
+                : null,
+            onPressed: () => onMove(option),
+            child: Text(option.name),
+          ),
+      ],
+      builder: (context, controller, _) => Tooltip(
+        message: 'Move to another category',
+        child: ActionChip(
+          avatar: Icon(iconFor(category), size: 18),
+          label: Row(
+            mainAxisSize: .min,
+            children: [
+              Text(category.name),
+              const Icon(Icons.arrow_drop_down, size: 18),
+            ],
+          ),
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+        ),
+      ),
+    );
   }
 }
 
