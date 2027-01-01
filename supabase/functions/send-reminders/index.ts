@@ -28,7 +28,7 @@
 // Add ?dry_run=1 to see the emails it would send without sending them, and
 // &weekly=1 to build the weekly email even if today isn't Sunday.
 
-import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2.121.0";
 
 type Job = {
   id: string;
@@ -272,7 +272,11 @@ async function send(resendKey: string, to: string, email: Email) {
     },
     body: JSON.stringify({ from: fromAddress, to: [to], ...email }),
   });
-  return response.ok ? null : await response.text();
+  if (response.ok) return null;
+  // Resend's message can quote the email address, and the database keeps
+  // this function's replies for a few hours, so only report the number.
+  await response.body?.cancel();
+  return `Resend answered ${response.status}. Its dashboard, under Logs, says why.`;
 }
 
 function groupBy<T extends { owner_id: string }>(rows: T[]) {
@@ -288,9 +292,27 @@ async function emailFor(supabase: SupabaseClient, ownerId: string) {
   return error ? null : data?.user?.email ?? null;
 }
 
+/** Compares secrets in the same time however much of the guess is right. */
+async function sameSecret(given: string, expected: string): Promise<boolean> {
+  const digest = async (text: string) =>
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
+    );
+  const [a, b] = await Promise.all([digest(given), digest(expected)]);
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
+}
+
 Deno.serve(async (req) => {
+  if (req.method !== "POST") {
+    return new Response("Method not allowed", { status: 405 });
+  }
   const cronSecret = Deno.env.get("CRON_SECRET");
-  if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+  if (
+    !cronSecret ||
+    !(await sameSecret(req.headers.get("x-cron-secret") ?? "", cronSecret))
+  ) {
     return new Response("Unauthorized", { status: 401 });
   }
   const params = new URL(req.url).searchParams;
@@ -363,7 +385,7 @@ Deno.serve(async (req) => {
   for (const ownerId of owners) {
     const to = await emailFor(supabase, ownerId);
     if (!to) {
-      results.push({ ownerId, error: "No email" });
+      results.push({ kind: "daily", error: "No email" });
       continue;
     }
     const ownerDue = dueByOwner.get(ownerId) ?? [];
@@ -381,7 +403,7 @@ Deno.serve(async (req) => {
     const problem = await send(resendKey, to, email);
     if (problem) {
       // Not marked as reminded, so the next run tries again.
-      results.push({ kind: "daily", to, error: problem });
+      results.push({ kind: "daily", error: problem });
       continue;
     }
     for (const job of ownerDue) {
@@ -395,7 +417,6 @@ Deno.serve(async (req) => {
     }
     results.push({
       kind: "daily",
-      to,
       jobs: ownerDue.length,
       warranties: ownerWarranties.length,
     });
@@ -429,13 +450,13 @@ Deno.serve(async (req) => {
         }
         const problem = await send(resendKey, to, email);
         if (problem) {
-          results.push({ kind: "weekly", to, error: problem });
+          results.push({ kind: "weekly", error: problem });
           continue;
         }
         await supabase.from("user_settings")
           .update({ weekly_sent_for: today })
           .eq("owner_id", row.owner_id);
-        results.push({ kind: "weekly", to, jobs: week.length });
+        results.push({ kind: "weekly", jobs: week.length });
       }
     }
   }

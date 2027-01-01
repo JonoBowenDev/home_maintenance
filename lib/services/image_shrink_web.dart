@@ -8,6 +8,9 @@ import 'picked_file.dart';
 
 /// Shrinks a photo with the browser's own image decoder and a canvas, which
 /// is far faster than decoding in Dart.
+///
+/// Every photo is redrawn, even a small one: the canvas holds only the
+/// picture, so the hidden location and camera details are left behind.
 Future<PickedFile> shrinkPhoto(
   PickedFile file, {
   required String contentType,
@@ -21,12 +24,12 @@ Future<PickedFile> shrinkPhoto(
   final bitmap = await web.window.createImageBitmap(source).toDart;
   final longest = bitmap.width > bitmap.height ? bitmap.width : bitmap.height;
 
-  // Already small: keep it unless it's a large file in another format.
-  if (longest <= maxSide &&
-      (contentType == 'image/jpeg' || file.bytes.length < 600 * 1024)) {
-    bitmap.close();
-    return file;
-  }
+  // A small PNG, such as a screenshot, stays a PNG to keep it sharp.
+  final keepPng =
+      contentType == 'image/png' &&
+      longest <= maxSide &&
+      file.bytes.length < 600 * 1024;
+  final newType = keepPng ? 'image/png' : 'image/jpeg';
 
   final scale = longest > maxSide ? maxSide / longest : 1.0;
   final width = (bitmap.width * scale).round();
@@ -42,7 +45,7 @@ Future<PickedFile> shrinkPhoto(
   final done = Completer<web.Blob?>();
   canvas.toBlob(
     ((web.Blob? blob) => done.complete(blob)).toJS,
-    'image/jpeg',
+    newType,
     quality.toJS,
   );
   final blob = await done.future;
@@ -50,10 +53,11 @@ Future<PickedFile> shrinkPhoto(
   final buffer = await blob.arrayBuffer().toDart;
   final bytes = Uint8List.view(buffer.toDart);
 
-  // Never make a file bigger.
-  if (bytes.length >= file.bytes.length) return file;
-
   final dot = file.name.lastIndexOf('.');
   final base = dot > 0 ? file.name.substring(0, dot) : file.name;
-  return PickedFile(bytes: bytes, name: '$base.jpg', contentType: 'image/jpeg');
+  return PickedFile(
+    bytes: bytes,
+    name: keepPng ? file.name : '$base.jpg',
+    contentType: newType,
+  );
 }

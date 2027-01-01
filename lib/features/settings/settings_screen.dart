@@ -33,11 +33,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _signOut() async {
+  Future<void> _signOut({bool everywhere = false}) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Sign out?'),
+        title: Text(everywhere ? 'Sign out everywhere?' : 'Sign out?'),
+        content: everywhere
+            ? const Text(
+                'Signs out every phone and computer, including this one. Use '
+                'it if a device is lost. A device that is open now can keep '
+                'working for up to an hour.',
+              )
+            : null,
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -51,8 +58,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (confirmed != true) return;
-    await ref.read(authRepositoryProvider).signOut();
-    refreshAllData(ref);
+    try {
+      await ref.read(authRepositoryProvider).signOut(everywhere: everywhere);
+    } catch (error) {
+      if (mounted) showErrorSnackBar(context, error);
+    }
+    if (mounted) refreshAllData(ref);
   }
 
   @override
@@ -139,6 +150,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onPressed: _signOut,
                 icon: const Icon(Icons.logout),
                 label: const Text('Sign out'),
+              ),
+            ),
+            Align(
+              alignment: .centerLeft,
+              child: TextButton(
+                onPressed: () => _signOut(everywhere: true),
+                child: const Text('Sign out everywhere'),
               ),
             ),
           ],

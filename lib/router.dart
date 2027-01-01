@@ -37,6 +37,20 @@ class _AuthChanges extends ChangeNotifier {
   }
 }
 
+/// Where to go after signing in. `from` comes from the web address, which
+/// anyone can write a link to, so only a page inside this app is accepted.
+String safeReturnPath(String? from) {
+  final uri = from == null ? null : Uri.tryParse(from);
+  final isInApp =
+      uri != null &&
+      !uri.hasScheme &&
+      !uri.hasAuthority &&
+      uri.path.startsWith('/') &&
+      !from!.contains(r'\') &&
+      uri.path != '/sign-in';
+  return isInApp ? from : '/';
+}
+
 GoRouter createRouter(AuthRepository auth) {
   final authChanges = _AuthChanges(auth.signedInChanges);
 
@@ -53,7 +67,7 @@ GoRouter createRouter(AuthRepository auth) {
             ? '/sign-in'
             : '/sign-in?from=${Uri.encodeComponent(from)}';
       }
-      if (atSignIn) return state.uri.queryParameters['from'] ?? '/';
+      if (atSignIn) return safeReturnPath(state.uri.queryParameters['from']);
       return null;
     },
     routes: [

@@ -50,7 +50,10 @@ class RemindersSection extends ConsumerWidget {
             child: Text(friendlyError(error)),
           ),
           data: (s) {
-            final url = repository.calendarFeedUrl(s.calendarToken);
+            final token = s.calendarToken;
+            final url = token == null
+                ? null
+                : repository.calendarFeedUrl(token);
             return Column(
               crossAxisAlignment: .start,
               children: [
@@ -69,72 +72,92 @@ class RemindersSection extends ConsumerWidget {
                 Text('Calendar feed', style: theme.textTheme.bodyLarge),
                 const SizedBox(height: 4),
                 Text(
-                  'Show your due jobs in your phone\'s calendar. On an '
-                  'iPhone: Settings > Apps > Calendar > Calendar Accounts > '
-                  'Add Account > Other > Add Subscribed Calendar, then paste '
-                  'this link. Keep it private: anyone with it can see your '
-                  'job names and dates.',
+                  url == null
+                      ? 'Off. Turn it on to show your due jobs in your '
+                            'phone\'s calendar. It makes a private link, and '
+                            'anyone with that link can see your job names, '
+                            'dates, categories and priorities.'
+                      : 'Show your due jobs in your phone\'s calendar. On an '
+                            'iPhone: Settings > Apps > Calendar > Calendar Accounts > '
+                            'Add Account > Other > Add Subscribed Calendar, then paste '
+                            'this link. Keep it private: anyone with it can see your '
+                            'job names, dates, categories and priorities.',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),
-                SelectableText(
-                  url,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontFamily: 'monospace',
+                if (url == null)
+                  FilledButton.tonalIcon(
+                    onPressed: () =>
+                        _run(context, ref, repository.resetCalendarToken),
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: const Text('Turn on calendar feed'),
+                  )
+                else ...[
+                  SelectableText(
+                    url,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFamily: 'monospace',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.tonalIcon(
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: url));
-                        if (context.mounted) {
-                          showMessage(context, 'Calendar link copied.');
-                        }
-                      },
-                      icon: const Icon(Icons.copy),
-                      label: const Text('Copy link'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('Make a new link?'),
-                            content: const Text(
-                              'The old link stops working, so any calendar '
-                              'using it needs the new one.',
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: url));
+                          if (context.mounted) {
+                            showMessage(context, 'Calendar link copied.');
+                          }
+                        },
+                        icon: const Icon(Icons.copy),
+                        label: const Text('Copy link'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Make a new link?'),
+                              content: const Text(
+                                'The old link stops working, so any calendar '
+                                'using it needs the new one.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(context).pop(false),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () =>
+                                      Navigator.of(context).pop(true),
+                                  child: const Text('Make new link'),
+                                ),
+                              ],
                             ),
-                            actions: [
-                              TextButton(
-                                onPressed: () =>
-                                    Navigator.of(context).pop(false),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                onPressed: () =>
-                                    Navigator.of(context).pop(true),
-                                child: const Text('Make new link'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirmed == true && context.mounted) {
-                          await _run(
-                            context,
-                            ref,
-                            repository.resetCalendarToken,
                           );
-                        }
-                      },
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Make new link'),
-                    ),
-                  ],
-                ),
+                          if (confirmed == true && context.mounted) {
+                            await _run(
+                              context,
+                              ref,
+                              repository.resetCalendarToken,
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Make new link'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            _run(context, ref, repository.turnOffCalendarFeed),
+                        icon: const Icon(Icons.link_off),
+                        label: const Text('Turn off'),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             );
           },

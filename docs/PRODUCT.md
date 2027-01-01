@@ -91,7 +91,7 @@ Each job also has:
 - If the service was down on the due date, the next email includes the jobs it missed, marked overdue.
 - Jobs with no date never send a reminder of their own; urgent ones are listed under "Also urgent" when an email is sent.
 - A weekly summary email on Sunday mornings can be turned on in Settings: everything overdue or due in the next 7 days, plus urgent jobs with no date.
-- A calendar feed link (in Settings) lets a phone's calendar show due jobs. It is read-only and can be replaced with a new link at any time.
+- A calendar feed link (in Settings) lets a phone's calendar show due jobs. It is off until turned on, is read-only, and can be replaced with a new link or turned off at any time. It shows names, dates, categories and priorities, never notes.
 
 ### Tidying names
 
@@ -107,7 +107,7 @@ Job names should use sentence case ("Clean range hood filter"). The Add job form
 6. **Job**: details, a full-width "Mark as done" button under the due date, then Push back, Edit and Archive; photos and files; and its own timeline. Tapping the category chip moves the job to another category.
 7. **Add or edit job**: name, category, kind of job, kind of work, priority, and appliance. Name and category are enough to save.
 8. **Search** (magnifier): jobs, notes in the history, appliances and tradespeople.
-9. **Settings** (gear icon): light, dark or device theme; reminders and the calendar feed; tools (add common jobs, tidy names); what belongs in the app; add a sample job; sign out.
+9. **Settings** (gear icon): light, dark or device theme; reminders and the calendar feed; tools (add common jobs, tidy names); what belongs in the app; add a sample job; sign out, on this device or everywhere.
 
 On a computer, the tabs are a rail down the left with Add job at the top and Search and Settings at the bottom, page titles line up with the content, and on a wide screen a job opens in a panel beside the list. Photos and files can be dragged from a folder onto a job, an appliance or the Done panel.
 

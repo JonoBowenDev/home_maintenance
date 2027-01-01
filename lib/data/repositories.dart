@@ -14,7 +14,9 @@ abstract interface class AuthRepository {
   Stream<bool> get signedInChanges;
 
   Future<void> signIn({required String email, required String password});
-  Future<void> signOut();
+
+  /// Signs out this device, or with [everywhere] every device.
+  Future<void> signOut({bool everywhere = false});
 }
 
 abstract interface class CategoryRepository {
@@ -92,8 +94,11 @@ abstract interface class UserSettingsRepository {
   Future<UserSettings> fetch();
   Future<void> setWeeklyEmail(bool on);
 
-  /// Replaces the calendar feed link, so the old one stops working.
+  /// Turns the calendar feed on with a new link. Any old link stops working.
   Future<void> resetCalendarToken();
+
+  /// Turns the calendar feed off, so its link stops working.
+  Future<void> turnOffCalendarFeed();
 
   /// The address of the private calendar feed for [token].
   String calendarFeedUrl(String token);

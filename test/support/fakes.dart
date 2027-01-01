@@ -21,7 +21,7 @@ class FakeBackend {
   final assets = <Asset>[];
   final contacts = <Contact>[];
   final fileBytes = <String, Uint8List>{};
-  var settings = const UserSettings(weeklyEmail: false, calendarToken: 'tok-1');
+  var settings = const UserSettings(weeklyEmail: false, calendarToken: null);
   var _nextId = 1;
 
   String newId() => 'id-${_nextId++}';
@@ -52,6 +52,7 @@ class FakeBackend {
 
 class FakeAuthRepository implements AuthRepository {
   bool signedIn = true;
+  bool signedOutEverywhere = false;
   final _changes = StreamController<bool>.broadcast();
 
   @override
@@ -71,7 +72,8 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signOut() async {
+  Future<void> signOut({bool everywhere = false}) async {
+    signedOutEverywhere = everywhere;
     signedIn = false;
     _changes.add(false);
   }
@@ -370,7 +372,7 @@ class _FakeUserSettingsRepository implements UserSettingsRepository {
   _FakeUserSettingsRepository(this._db);
 
   final FakeBackend _db;
-  var _tokens = 1;
+  var _tokens = 0;
 
   @override
   Future<UserSettings> fetch() async => _db.settings;
@@ -388,6 +390,14 @@ class _FakeUserSettingsRepository implements UserSettingsRepository {
     _db.settings = UserSettings(
       weeklyEmail: _db.settings.weeklyEmail,
       calendarToken: 'tok-${++_tokens}',
+    );
+  }
+
+  @override
+  Future<void> turnOffCalendarFeed() async {
+    _db.settings = UserSettings(
+      weeklyEmail: _db.settings.weeklyEmail,
+      calendarToken: null,
     );
   }
 

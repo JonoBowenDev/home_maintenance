@@ -49,6 +49,10 @@ app.*.map.json
 
 # Local connection details (copy env.example.json)
 env.json
+env.*.json
+.env
+.env.*
+!env.example.json
 
 # Supabase CLI local files
 supabase/.temp/
