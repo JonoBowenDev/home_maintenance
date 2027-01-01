@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart' hide PickedFile;
 
+import 'image_shrink.dart';
 import 'picked_file.dart';
 
 /// Photos are shrunk before upload to stay inside the 1 GB of free storage:
@@ -28,13 +29,16 @@ Future<List<PickedFile>> pickPhotos() async {
 }
 
 /// Lets the person choose any file, such as a quote or receipt PDF.
-/// Returns null if they cancel.
+/// Returns null if they cancel. A photo chosen this way is treated like any
+/// other photo, so its hidden location is removed too.
 Future<PickedFile?> pickAnyFile() async {
   final file = await FilePicker.pickFile();
   if (file == null) return null;
-  return PickedFile(
-    bytes: await file.readAsBytes(),
-    name: file.name,
-    contentType: file.xFile.mimeType,
+  return shrinkPhoto(
+    PickedFile(
+      bytes: await file.readAsBytes(),
+      name: file.name,
+      contentType: file.xFile.mimeType,
+    ),
   );
 }

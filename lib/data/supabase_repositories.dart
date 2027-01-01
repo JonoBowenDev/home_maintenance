@@ -35,7 +35,12 @@ class SupabaseAuthRepository implements AuthRepository {
       _client.auth.signInWithPassword(email: email.trim(), password: password);
 
   @override
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut({bool everywhere = false}) async {
+    // The other devices go first: if that fails, this one is still signed in
+    // and can try again.
+    if (everywhere) await _client.auth.signOut(scope: SignOutScope.others);
+    await _client.auth.signOut();
+  }
 }
 
 class SupabaseCategoryRepository implements CategoryRepository {
@@ -216,11 +221,15 @@ class SupabaseAttachmentRepository implements AttachmentRepository {
   @override
   Future<String> viewUrl(String storagePath) => _client.storage
       .from(attachmentsBucket)
-      .createSignedUrl(storagePath, 60 * 60);
+      .createSignedUrl(storagePath, _linkSeconds);
 
   @override
   Future<Uint8List> download(String storagePath) =>
       _client.storage.from(attachmentsBucket).download(storagePath);
+
+  /// Anyone holding a file's link can open it until it expires, and links
+  /// stay in the browser's history, so they're kept short.
+  static const _linkSeconds = 10 * 60;
 
   /// Storage paths only allow some characters, so keep names simple.
   static String _safeFileName(String name) {
@@ -324,7 +333,7 @@ class SupabaseUserSettingsRepository implements UserSettingsRepository {
 
   static UserSettings _fromRow(Map<String, dynamic> row) => UserSettings(
     weeklyEmail: row['weekly_email'] as bool,
-    calendarToken: row['calendar_token'] as String,
+    calendarToken: row['calendar_token'] as String?,
   );
 
   @override
@@ -353,12 +362,17 @@ class SupabaseUserSettingsRepository implements UserSettingsRepository {
   }
 
   @override
-  Future<void> resetCalendarToken() async {
+  Future<void> resetCalendarToken() => _setCalendarToken(_uuid.v4());
+
+  @override
+  Future<void> turnOffCalendarFeed() => _setCalendarToken(null);
+
+  Future<void> _setCalendarToken(String? token) async {
     await fetch();
     final userId = _client.auth.currentUser!.id;
     await _client
         .from('user_settings')
-        .update({'calendar_token': _uuid.v4()})
+        .update({'calendar_token': token})
         .eq('owner_id', userId);
   }
 

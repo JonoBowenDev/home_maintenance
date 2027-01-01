@@ -5,22 +5,26 @@
 // due date (a seasonal job spans its month). Calendar apps refresh it
 // themselves, usually every few hours.
 //
-// The link holds a secret token from user_settings.calendar_token, which
-// the owner can replace in Settings to stop an old link working. Calendar
+// The link holds a secret token from user_settings.calendar_token. There is
+// none until the owner turns the feed on in Settings, where they can also
+// replace it or turn it off to stop an old link working. Calendar
 // apps can't sign in, so the gateway's token check is off for this function
 // (supabase/config.toml) and the secret token is the only key.
+//
+// Anyone holding the link can read the feed, and calendar services keep a
+// copy of it, so it holds only names, dates, categories and priorities.
+// Never add notes, costs, tradespeople or files to it.
 //
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 // APP_URL (optional) adds a link to each job.
 
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 
 const appUrl = (Deno.env.get("APP_URL") ?? "").replace(/\/+$/, "");
 
 type Job = {
   id: string;
   name: string;
-  notes: string;
   kind: string;
   priority: string;
   due_date: string;
@@ -31,7 +35,7 @@ type Job = {
 /** iCalendar text values escape backslashes, commas, semicolons, newlines. */
 function escapeText(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n|\r|\n/g, "\\n");
 }
 
 /** Lines over 75 octets are folded with a leading space. */
@@ -66,6 +70,9 @@ function stamp(timestamp: string): string {
 }
 
 Deno.serve(async (req) => {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405 });
+  }
   const token = new URL(req.url).searchParams.get("token") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(token)) {
     return new Response("Not found", { status: 404 });
@@ -85,7 +92,7 @@ Deno.serve(async (req) => {
 
   const { data, error } = await supabase
     .from("jobs")
-    .select("id, name, notes, kind, priority, due_date, updated_at, categories(name)")
+    .select("id, name, kind, priority, due_date, updated_at, categories(name)")
     .eq("owner_id", settings.owner_id)
     .is("archived_at", null)
     .is("finished_on", null)
@@ -108,7 +115,6 @@ Deno.serve(async (req) => {
     const description = [
       category ? `Category: ${category}` : "",
       job.priority !== "normal" ? `Priority: ${job.priority}` : "",
-      job.notes,
       appUrl ? `${appUrl}/jobs/${job.id}` : "",
     ].filter(Boolean).join("\n");
     lines.push(
@@ -130,7 +136,9 @@ Deno.serve(async (req) => {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": 'inline; filename="home-jobs.ics"',
-      "Cache-Control": "private, max-age=900",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex",
     },
   });
 });

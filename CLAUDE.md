@@ -6,9 +6,9 @@ Guidance for Claude Code when working in this repository. Keep it current: when 
 
 **Home Maintenance** is a Flutter web app for tracking the jobs a home needs, organised by category (usually a room), with reminders and a history of work done.
 
-Status: second iteration built (redesign plus priorities, seasonal jobs, records, search, PDF export, calendar feed and weekly email, 25 Dec 2026). Needs migration `20261225000000_priorities_records_and_feeds.sql` run and the functions redeployed. Not yet hosted; Jonathan sets up Supabase and Resend by following `docs/SETUP.md`.
+Status: second iteration built (redesign plus priorities, seasonal jobs, records, search, PDF export, calendar feed and weekly email, 25 Dec 2026). Needs every migration up to `20270101000000_privacy_hardening.sql` run and the functions redeployed. Not yet hosted; Jonathan sets up Supabase and Resend by following `docs/SETUP.md`.
 
-Repository: https://github.com/JonoBowenDev/home_maintenance (private, default branch `main`).
+Repository: https://github.com/JonoBowenDev/home_maintenance (public since about 1 Jan 2027, default branch `main`).
 
 Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other tasks, say when each is due again, and keep photos and files with each job. Single user for now.
 
@@ -32,13 +32,25 @@ Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other ta
 - Web app first. Design for phone size (iPhone Safari) and make it work on a computer too.
 - Not in the first version: sharing, native apps.
 
+## Privacy rules
+
+Jonathan has made data privacy paramount. These rules win over convenience; ask him before weakening one.
+
+- **Public repository.** Anyone can read the code, docs, commits and pull requests. Never commit keys, his address, real serial numbers, real tradespeople, or screenshots or files from his real account. Use made-up sample data.
+- **New tables** start closed. Each needs `owner_id`, row level security, policies limited to `authenticated` that check `owner_id = (select auth.uid())`, checks that linked rows have the same owner, and only the grants it uses. Nothing for `anon`.
+- **Run `supabase/tests/run.sh`** after any SQL change (needs Postgres; GitHub runs it on every pull request). It checks every table, and that one person can't reach another's data. Add a check for each new link between tables. Never loosen it to make it pass.
+- **Edge Functions** use the service role, which skips row level security. Grant it only the tables and columns a function uses, filter by owner, and keep personal details out of replies and logs.
+- **Send out as little as possible.** No analytics, ads, trackers or error-reporting services. The calendar feed never includes notes, costs, tradespeople or files. A new outside service needs Jonathan's yes, and its address added to `web/_headers`.
+- **Photos** go through `shrinkPhoto` (or `image_picker` with a quality set), which removes their hidden GPS location.
+- **Anything that shares data starts off**, and can be turned off again.
+
 ## Architecture
 
 - **Backend:** Supabase through `supabase_flutter`, for the database, sign-in, and photo and file storage. The schema is in `supabase/migrations/`; there is no Supabase CLI on this machine, so SQL is pasted into the dashboard's SQL Editor. Add schema changes as new numbered migration files, never by editing an applied one.
 - **Sign-in:** email and password only. No sign-up screen: the one user is created in the Supabase dashboard and sign-ups are switched off. Don't use magic links: an iPhone Home Screen web app can't receive them.
-- **Access rules:** row level security on every table, and the `attachments` bucket is private, so only the signed-in owner can read their data. There are no delete policies or grants on jobs, completions or attachments (history is kept). Never put the Supabase secret key or the Resend key in the app or the repository; they belong in Supabase's own secret storage.
+- **Access rules:** row level security on every table, and the `attachments` bucket is private, so only the signed-in owner can read their data. There are no delete policies or grants on jobs, completions or attachments (history is kept). The `service_role` also has only the grants the Edge Functions use. Never put the Supabase secret key or the Resend key in the app or the repository; they belong in Supabase's own secret storage.
 - **Finishing a job:** the `complete_job` Postgres function inserts the completion and updates the job in one transaction. The app computes the next due date (`planCompletion` in `lib/domain/due_rules.dart`) and passes it in.
-- **Photos and files:** stored in the bucket under `<user id>/<job id>/<uuid>-<name>`. The database stores the path, not the contents. Shown through short-lived signed URLs. Photos are shrunk to 1600 px at 80% quality by `image_picker` before upload.
+- **Photos and files:** stored in the bucket under `<user id>/<job id>/<uuid>-<name>`. The database stores the path, not the contents. Shown through signed URLs that last 10 minutes. Photos are shrunk to 1600 px at 80% quality by `image_picker` before upload.
 - **State:** `flutter_riverpod`. `lib/data/providers.dart` loads each list whole (categories, jobs, completions, attachments) and screens filter it. After a change, invalidate the list that changed. Repository providers are overridden in `main.dart` (Supabase) and in tests (fakes).
 - **Routing:** `go_router` with path URLs (`/jobs/<id>`, not `/#/jobs/<id>`), so email links open a job. Signed-out visitors are sent to `/sign-in?from=...` and returned afterwards. The host must serve `index.html` for unknown paths.
 - **Reminder emails:** Supabase Cron (`supabase/cron.sql`, 22:00 UTC) calls the `send-reminders` Edge Function (`supabase/functions/send-reminders/index.ts`), which sends one email per owner through Resend. It is authorised by an `x-cron-secret` header, with the gateway's JWT check off. `?dry_run=1` returns the emails without sending.
@@ -51,7 +63,7 @@ Goal: replace Todoist for Jonathan's home jobs. Keep them separate from other ta
 - **Database version:** the app needs every migration run. A missing column, table or function shows "The database needs an update" naming `latestMigration` in `lib/features/common/errors.dart`: bump that constant with each new migration.
 - **Sample job:** `lib/features/settings/sample_job.dart` adds "Service hot water system (sample)" with three completions, notes, three drawn PNG photos and a generated PDF (`lib/services/sample_files.dart`), through the normal repositories. Like all history it can only be archived, not deleted.
 - **Weekly email and warranties:** the same daily `send-reminders` run also warns once about warranties ending within 30 days (`assets.warranty_reminded_for`), lists urgent undated jobs under "Also urgent", and on Sundays sends the weekly email to owners with `user_settings.weekly_email` (tracked by `weekly_sent_for`; `&weekly=1` forces it for testing).
-- **Calendar feed:** the `calendar-feed` Edge Function (JWT check off) returns an ICS file for `?token=<user_settings.calendar_token>`. All-day events; a seasonal job spans its month. "Make new link" in Settings replaces the token.
+- **Calendar feed:** the `calendar-feed` Edge Function (JWT check off) returns an ICS file for `?token=<user_settings.calendar_token>`. All-day events; a seasonal job spans its month. A null token means off, which is how accounts start; Settings turns it on, replaces the token, or turns it off.
 - **Quick actions:** ticking off or pushing back a job from a list (`lib/features/common/quick_actions.dart`) hides it at once (`pendingJobIdsProvider`) and saves only when the 5-second Undo message closes without Undo. That keeps "never delete history" true: an undone tick was never recorded.
 - **Layout:** `lib/features/common/layout.dart` has the breakpoints (720 wide: navigation rail, Add job at the top of the rail, Search and Settings at its bottom; 1200: two panes, a job opens beside the list via `selectedJobIdProvider`) and `mainAppBar`/`phoneFab`. On phones (< 600) a job row puts its due text in the subtitle instead of a trailing chip.
 - **Records:** `lib/features/records/` (appliances = `assets` table, tradespeople = `contacts` table, PDF export). Appliance files are stored under `<user id>/assets/<asset id>/...`; an attachment belongs to exactly one of a job or an asset.
@@ -80,9 +92,11 @@ Rules for data:
 ```sh
 flutter pub get                                              # install dependencies
 flutter run -d chrome --dart-define-from-file=env.json       # run the web app
-flutter build web --no-tree-shake-icons --dart-define-from-file=env.json   # production build
+flutter build web --no-tree-shake-icons --no-web-resources-cdn --dart-define-from-file=env.json   # production build
 flutter analyze                                              # static analysis / lints
 flutter test                                                 # run tests
+flutter test --platform chrome test/image_shrink_test.dart   # photo privacy test (needs a browser)
+supabase/tests/run.sh                                        # database privacy tests (needs Postgres)
 dart format .                                                # format code
 ```
 
@@ -98,6 +112,8 @@ dart format .                                                # format code
 
 ## Notes & gotchas
 
+- `web/_headers` holds the security headers Cloudflare Pages and Netlify send. Its Content-Security-Policy blocks anything not listed, so a production build needs `--no-web-resources-cdn`. Check a build served with those headers after adding a package that loads anything.
+- Supabase no longer gives new tables any grants by default, `service_role` included, so migrations must grant each role explicitly.
 - Avoid packages that don't support web, and don't use `dart:io` for files.
 - **Build web with `--no-tree-shake-icons`.** On this Flutter version the icon tree shaker gets an empty `recorded_uses_js.json` and keeps only 3 glyphs, so release builds show blank icons. Debug runs are unaffected.
 - Keep actions as visible buttons, not in a ⋮ menu: Jonathan couldn't find the menu. On the Job screen "Mark as done" is a full-width button under the due date (it was a floating button in the bottom-right corner, too far away on a computer), then Edit and Archive. The category chip opens a menu to move the job. The category screen has Change icon, Rename and Delete buttons. `debugShowCheckedModeBanner` is off because the DEBUG ribbon covered the top-right corner.

@@ -393,8 +393,9 @@ final class UserSettings {
 
   final bool weeklyEmail;
 
-  /// The secret part of the private calendar feed link.
-  final String calendarToken;
+  /// The secret part of the private calendar feed link. Null means the feed
+  /// is off.
+  final String? calendarToken;
 }
 
 /// A photo or file stored with a job, one completion of it, or an
